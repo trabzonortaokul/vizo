@@ -90,3 +90,38 @@ test('Hosted creation requires a server secret',async t=>{
  assert.equal(await create('wrong'),403)
  assert.equal(await create(key),200)
 })
+import {createBridge} from './bridge.mjs'
+test('LiveKit admission, permissions and room limit with simulated SDK',async t=>{
+ let limit,grant,changed,removed
+ const bridge=createBridge({LIVEKIT_URL:'wss://test.livekit.cloud',LIVEKIT_API_KEY:'mock',LIVEKIT_API_SECRET:'mock'},async()=>({
+ TrackSource:{CAMERA:1,MICROPHONE:2,SCREEN_SHARE:3},
+ RoomServiceClient:class{
+ async createRoom(o){limit=o.maxParticipants}
+ async updateParticipant(name,id,o){changed=o.permission}
+ async removeParticipant(name,id){removed=id}
+ },
+ AccessToken:class{addGrant(g){grant=g}async toJwt(){return 'mock-ticket'}}
+ }))
+ const server=createApp(null,null,{},fetch,bridge).listen(0,'127.0.0.1')
+ t.after(()=>server.close())
+ await new Promise(r=>server.once('listening',r))
+ const origin='http://127.0.0.1:'+server.address().port
+ async function post(action,data={},status=200){
+ const r=await fetch(origin+'/api',{method:'POST',headers:{origin,'Content-Type':'application/json'},body:JSON.stringify({action,...data})})
+ assert.equal(r.status,status);return r.json()
+ }
+ const host=await post('create',{name:'A',title:'Test'})
+ const {code,pin}=await post('state',host)
+ const guest=await post('join',{code,pin,name:'B'})
+ await post('ticket',guest,403)
+ const {people:[{id}]}=await post('state',host)
+ await post('allow',{...host,id})
+ assert.equal((await post('ticket',guest)).jwt,'mock-ticket')
+ assert.equal(limit,100)
+ assert.equal(grant.roomJoin,true)
+ await post('policy',{...host,id,device:'video',enabled:false})
+ assert.deepEqual(changed.canPublishSources,[2,3])
+ await post('remove',{...host,id})
+ assert.equal(removed,id)
+ await post('ticket',guest,401)
+})

@@ -63,6 +63,10 @@ figcaption{position:absolute;bottom:10px;left:10px;background:#07152dde;padding:
 
 figure .placeholder{position:absolute;inset:0;display:grid;place-items:center;color:#b9cbe5;background:radial-gradient(ellipse at center,#213a60,#101e36);pointer-events:none;font-size:15px}
 figure figcaption{z-index:1}
+
+#gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px;max-height:68vh;overflow:auto}
+#gallery .presentation{grid-column:1/-1;aspect-ratio:16/9}
+#gallery figcaption{max-width:92%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </style>
 <header><strong>VİZO</strong><a href="/test" target="_blank" rel="noopener">Kamera ve mikrofon testi ↗</a></header>
 <div id="home">
@@ -79,7 +83,7 @@ figure figcaption{z-index:1}
 <div class="grid"><figure><video id="local" autoplay muted playsinline></video><div class="placeholder" id="localOff">Kamera kapalı</div><figcaption>Siz</figcaption></figure>
 <figure><video id="remote" autoplay playsinline controls></video><div class="placeholder" id="remoteOff">Bağlantı bekleniyor</div><figcaption id="peer"></figcaption></figure></div>
 
-<output id="status"></output></div>
+<div id="gallery" hidden></div><output id="status"></output></div>
 <aside id="chat" hidden><h2>Toplantı sohbeti</h2><div id="log" role="log"></div>
 <form id="compose"><input id="draft" aria-label="Mesaj" maxlength="500" required placeholder="Herkese yazın"><button>Gönder</button></form></aside></div>
 <div id="hands" aria-live="polite"></div>
@@ -211,6 +215,7 @@ function refresh(){
 }
 function off(k){tracks[k]?.stop();delete tracks[k];refresh()}
 for(const k in labels)get(k).onclick=async()=>{
+ if(cloud)return toggleCloud(k)
  if(tracks[k])return off(k)
  const current=session
  try{
@@ -221,12 +226,13 @@ for(const k in labels)get(k).onclick=async()=>{
  refresh()
  }catch{get('error').textContent='Cihaz veya paylaşım izni alınamadı.'}
 }
-get('hear').onclick=()=>{get('remote').muted=false;get('remote').play().catch(()=>get('error').textContent='Önce karşı tarafın bağlanmasını bekleyin.')}
+get('hear').onclick=()=>{if(cloud)return cloud.room?.startAudio().catch(()=>get('status').textContent='Ses başlatılamadı.');get('remote').muted=false;get('remote').play().catch(()=>get('error').textContent='Önce karşı tarafın bağlanmasını bekleyin.')}
 function disconnect(){
  get('remoteOff').hidden=false;get('remoteOff').textContent='Bağlantı bekleniyor';get('remote').controls=false
  senders={};pc?.close();pc=null;peerId=null;get('remote').srcObject=null
 }
 function stopMedia(){
+ if(cloud)stopCloud()
  session=null;disconnect()
  for(const k in labels)off(k)
  get('studio').hidden=true
@@ -278,7 +284,128 @@ function connectPeer(p,admin,round){
 function sendDescription(c,p,round){
  transmit(c,p,round).catch(()=>{if(c===pc)deadline=Date.now()})
 }
+let cloud=null,loadingSDK
+function loadClient(){
+ return loadingSDK??=new Promise((resolve,reject)=>{
+ const script=document.createElement('script')
+ script.src='/sdk.js'
+ script.onload=()=>resolve(window.LivekitClient)
+ script.onerror=reject
+ document.head.append(script)
+ })
+}
+const cloudButtons={
+ audio:['isMicrophoneEnabled','setMicrophoneEnabled','Mikrofonu aç','Mikrofonu kapat'],
+ video:['isCameraEnabled','setCameraEnabled','Kamerayı aç','Kamerayı kapat'],
+ screen:['isScreenShareEnabled','setScreenShareEnabled','Ekran paylaş','Paylaşımı durdur']
+}
+function controls(){
+ if(!cloud)return
+ const local=cloud.room?.localParticipant
+ for(const [key,[prop,method,offLabel,onLabel]] of Object.entries(cloudButtons)){
+ const button=get(key),blocked=cloud.rules[key]===false
+ button.disabled=blocked||!cloud.connected||cloud.busy.has(key)
+ button.textContent=blocked?labels[key]+' kilitli':local?.[prop]?onLabel:offLabel
+ button.classList.toggle('on',!!local?.[prop])
+ if(blocked&&local?.[prop]&&!cloud.busy.has(key))toggleCloud(key,false)
+ }
+}
+async function toggleCloud(key,value){
+ const c=cloud,local=c?.room?.localParticipant
+ if(!local||c.busy.has(key))return
+ const [prop,method]=cloudButtons[key]
+ c.busy.add(key);controls()
+ try{await local[method](value??!local[prop])}
+ catch{if(c===cloud)get('status').textContent='Cihaz açılamadı. Tarayıcı iznini kontrol edin.'}
+ finally{c.busy.delete(key);if(c===cloud){c.render();if(value!==false)controls()}}
+}
+function stopCloud(){
+ const c=cloud
+ cloud=null
+ c?.room?.disconnect()
+ get('gallery').replaceChildren()
+ get('gallery').hidden=true
+ get('studio').querySelector('.grid').hidden=false
+}
+async function startCloud(s){
+ if(cloud){cloud.rules=s.myRules;controls();return}
+ const c=cloud={rules:s.myRules,busy:new Set(),connected:false}
+ const box=get('gallery')
+ box.hidden=false;get('studio').hidden=false
+ get('studio').querySelector('.grid').hidden=true
+ get('status').textContent='LiveKit bağlantısı kuruluyor…'
+ controls()
+ try{
+ const sdk=await loadClient()
+ if(cloud!==c)return
+ const {url,jwt}=await request('ticket',{})
+ if(cloud!==c)return
+ const room=c.room=new sdk.Room({adaptiveStream:true,dynacast:true})
+ const E=sdk.RoomEvent,S=sdk.Track.Source
+ const items=new Map()
+ function render(){
+ if(cloud!==c)return
+ const keep=new Set()
+ function tile(id,participant,track,audio,screen){
+ keep.add(id)
+ const local=participant===room.localParticipant
+ const old=items.get(id)
+ if(old&&old.track===track)return
+ old?.remove()
+ const el=document.createElement(audio?'div':'figure')
+ if(audio)el.hidden=true
+ if(screen)el.className='presentation'
+ let media
+ if(track){
+ media=track.attach()
+ media.autoplay=true;media.playsInline=true
+ if(local)media.muted=true
+ el.append(media)
+ }
+ if(!audio){
+ const caption=document.createElement('figcaption')
+ caption.textContent=(local?'Siz':participant.name||'Katılımcı')+(screen?' · Ekran':'')
+ el.append(caption)
+ if(!track){
+ const badge=document.createElement('div')
+ badge.className='placeholder';badge.textContent='Kamera kapalı';el.prepend(badge)
+ }
+ }
+ if(screen)box.prepend(el);else box.append(el)
+ items.set(id,{track,remove(){if(media)track.detach(media);el.remove()}})
+ }
+ for(const p of [room.localParticipant,...room.remoteParticipants.values()]){
+ const camera=p.getTrackPublication(S.Camera)
+ tile(p.identity,p,camera?.isMuted?null:camera?.track,false,false)
+ const screen=p.getTrackPublication(S.ScreenShare)
+ if(screen?.track&&!screen.isMuted)tile(p.identity+'-screen',p,screen.track,false,true)
+ if(p!==room.localParticipant)for(const pub of p.audioTrackPublications.values()){
+ if(pub.track)tile(pub.trackSid,p,pub.track,true,false)
+ }
+ }
+ for(const [id,item] of items)if(!keep.has(id)){item.remove();items.delete(id)}
+ }
+ c.render=render
+ for(const event of [E.ParticipantConnected,E.ParticipantDisconnected,E.TrackSubscribed,E.TrackUnsubscribed,E.TrackMuted,E.TrackUnmuted,E.LocalTrackPublished,E.LocalTrackUnpublished]){
+ room.on(event,()=>{if(c===cloud){render();controls()}})
+ }
+ const status=text=>{if(cloud===c)get('status').textContent=text}
+ room.on(E.Reconnecting,()=>status('Yeniden bağlanıyor…'))
+ room.on(E.Reconnected,()=>{render();status('LiveKit bağlantısı yenilendi.')})
+ room.on(E.Disconnected,()=>{if(c===cloud){c.connected=false;controls();status('Bağlantı kesildi. Sayfayı yenileyin.')}})
+ await room.connect(url,jwt)
+ if(cloud!==c){room.disconnect();return}
+ c.connected=true;render();controls()
+ status('LiveKit bağlı · Ses gelmiyorsa Sesi etkinleştir düğmesine basın.')
+ }catch{if(cloud===c){get('status').textContent='LiveKit bağlantısı kurulamadı. Render ayarlarını kontrol edip sayfayı yenileyin.'}}
+}
+
 function startMedia(s){
+ if(s.cloud){
+ document.querySelector('footer').textContent='LiveKit · Yönetici ve bekleyenler dahil en fazla 100 kişi'
+ if(s.seat)return startCloud(s)
+ }
+
  if(!s.seat)return stopMedia()
  if(session)return
  get('studio').hidden=false
