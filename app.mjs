@@ -9,7 +9,9 @@ const clean=v=>typeof v==='string'?v.trim().slice(0,60):''
 export function createApp(domain,key,config=process.env,sendTurn=fetch,bridge=createBridge(config)){
  const cleanup=p=>p?.catch(()=>console.warn("LiveKit cleanup failed"))
  if(domain&&(!key||key.length<24))throw Error('VIZO_ADMIN_KEY en az 24 karakter olmalı')
- let room, attempts=[]
+ const rooms=new Map(),requests=new Map(),sessions=new Map()
+ let attempts=[],logins=[],recent=[]
+ const close=r=>{rooms.delete(r.code);cleanup(bridge?.end(r))}
  return createServer(async(req,res)=>{
   res.setHeader('Cache-Control','no-store')
   res.setHeader('X-Frame-Options','DENY')
@@ -18,6 +20,10 @@ export function createApp(domain,key,config=process.env,sendTurn=fetch,bridge=cr
    if(req.method==='GET'&&req.url==='/sdk.js'&&bridge){
     const data=await readFile(new URL('./node_modules/livekit-client/dist/livekit-client.umd.js',import.meta.url))
     return res.writeHead(200,{'Content-Type':'application/javascript'}).end(data)
+   }
+   if(req.method==='GET'&&['/meeting.css','/meeting.js'].includes(req.url)){
+    const file=await readFile(new URL('.'+req.url,import.meta.url))
+    return res.writeHead(200,{'Content-Type':req.url.endsWith('js')?'application/javascript; charset=utf-8':'text/css; charset=utf-8'}).end(file)
    }
    if(req.method==='GET'&&pages.has(req.url)){
     const page=await readFile(new URL(pages.get(req.url),import.meta.url))
@@ -28,19 +34,63 @@ export function createApp(domain,key,config=process.env,sendTurn=fetch,bridge=cr
    let raw=''
    req.setEncoding('utf8')
    for await(const chunk of req){raw+=chunk;if(raw.length>65536)return send(413,{})}
-   const {action,token,name,title,code,pin,id,device,enabled,description,instance,attempt,message,adminKey}=JSON.parse(raw)
+   const {action,token,name,title,code,pin,id,device,enabled,description,instance,attempt,message,adminKey,waiting,requestId,otp}=JSON.parse(raw)
    const now=Date.now()
-   if(room){
-    for(const [k,p] of room.people)if(now-p.last>180000){room.people.delete(k);cleanup(bridge?.remove(room,p))}
-    if(!room.people.has(room.host)){cleanup(bridge?.end(room));room=null}
-   }
    const fail=(error,status=400)=>send(status,{error})
-   if(action==='create'){
-    if(domain&&adminKey!==key)return fail('Yönetici anahtarı geçersiz.',403)
-    if(room)return fail('Bir toplantı zaten açık. Önce mevcut toplantıyı bitirin.')
+   for(const r of rooms.values()){
+    for(const [k,p] of r.people)if(now-p.last>180000){r.people.delete(k);cleanup(bridge?.remove(r,p))}
+    if(!r.people.has(r.host))close(r)
+   }
+   for(const [k,v] of sessions)if(v<=now)sessions.delete(k)
+   for(const [k,v] of requests)if(v.until<=now)requests.delete(k)
+   const cookie=req.headers.cookie?.match(/(?:^|; *)vizo_admin=([a-f0-9]{48})(?:;|$)/)?.[1]
+   const owner=sessions.has(cookie)
+   function remember(value,seconds){
+    res.setHeader('Set-Cookie','vizo_admin='+value+'; HttpOnly; Path=/; SameSite=Strict; Max-Age='+seconds+(domain?'; Secure':''))
+   }
+   if(action==='login'){
+    logins=logins.filter(t=>now-t<60000)
+    if(logins.length>=10)return fail('Bir dakika bekleyin.',429)
+    if((domain||key)&&(!key||adminKey!==key)){logins.push(now);return fail('Anahtar geçersiz.',403)}
+    const sid=random()
+    sessions.delete(cookie);sessions.set(sid,now+8*3600000);remember(sid,28800)
+    return send(200,{owner:true})
+   }
+   if(action==='logout'){sessions.delete(cookie);remember('',0);return send(200,{})}
+   if(action==='desk'||action==='deny'){
+    if(!owner)return send(200,{owner:false})
+    if(action==='deny')requests.delete(id)
+    return send(200,{owner:true,requests:[...requests.values()].map(({id,name,title,otp,until,waiting})=>({id,name,title,otp,until,waiting}))})
+   }
+   if(action==='ask'){
     if(!clean(name)||!clean(title))return fail('Ad ve toplantı başlığı gerekli.')
+    recent=recent.filter(t=>now-t<60000)
+    if(recent.length>=20||requests.size>=100)return fail('Daha sonra yeniden deneyin.',429)
+    recent.push(now)
+    const rid=random(),item={id:random(),name:clean(name),title:clean(title),waiting:waiting!==false,otp:digits(),until:now+600000,tries:0}
+    requests.set(rid,item)
+    return send(200,{requestId:rid,reference:item.id.slice(0,6),until:item.until})
+   }
+   const total=[...rooms.values()].reduce((n,r)=>n+r.people.size,0)
+   let room=action==='join'?rooms.get(code):[...rooms.values()].find(r=>r.people.has(token))
+   if(action==='create'){
+    const item=requests.get(requestId)
+    if(!owner&&(domain||key)&&adminKey!==key){
+     if(!item)return fail('Onay isteği geçersiz veya süresi doldu.',403)
+     if(item.otp!==otp){
+      if(++item.tries>=5)requests.delete(requestId)
+      return fail('Onay kodu hatalı. Beş hatalı denemede istek iptal olur.',403)
+     }
+    }
+    if(total>=100)return fail('100 kişilik toplam kapasite dolu.',409)
+    const organizer=item?.name||clean(name),topic=item?.title||clean(title)
+    if(!organizer||!topic)return fail('Ad ve toplantı başlığı gerekli.')
+    requests.delete(requestId)
     const host=random()
-    room={channel:random(),messages:[],seq:0,host,title:clean(title),code:digits(),pin:digits(),locked:false,people:new Map([[host,{id:random(),name:clean(name),active:true,last:now}]])}
+    let number=digits()
+    while(rooms.has(number))number=digits()
+    room={channel:random(),messages:[],seq:0,host,title:topic,code:number,pin:digits(),waiting:item?.waiting??(waiting!==false),locked:false,people:new Map([[host,{id:random(),name:organizer,active:true,last:now}]])}
+    rooms.set(number,room)
     return send(200,{token:host})
    }
    if(action==='join'){
@@ -49,9 +99,9 @@ export function createApp(domain,key,config=process.env,sendTurn=fetch,bridge=cr
     if(!room||code!==room.code||pin!==room.pin){attempts.push(now);return fail('Toplantı kodu veya şifre hatalı.')}
     if(!clean(name))return fail('Adınızı girin.')
     if(room.locked)return fail('Toplantı kilitli.')
-    if(room.people.size>=100)return fail('100 kişilik kapasite dolu.',409)
+    if(total>=100)return fail('100 kişilik kapasite dolu.',409)
     const key=random()
-    room.people.set(key,{id:random(),name:clean(name),rules:{...room.defaults},active:false,last:now})
+    room.people.set(key,{id:random(),name:clean(name),rules:{...room.defaults},active:!room.waiting,last:now})
     return send(200,{token:key})
    }
    const me=room?.people.get(token)
@@ -63,13 +113,13 @@ export function createApp(domain,key,config=process.env,sendTurn=fetch,bridge=cr
     const current=room
     try{
      const ticket=await bridge.ticket(current,me)
-     if(current!==room||room.people.get(token)!==me)return fail('Oturum bitti.',401)
+     if(rooms.get(current.code)!==current||room.people.get(token)!==me)return fail('Oturum bitti.',401)
      return send(200,ticket)
     }catch{return fail('LiveKit bağlantısı kurulamadı. Render ayarlarını kontrol edin.',503)}
    }
    if(bridge&&['ice','signal','presence'].includes(action))return fail('LiveKit etkin.',403)
    if(action==='leave'){
-    if(admin){cleanup(bridge?.end(room));room=null}
+    if(admin)close(room)
     else{room.people.delete(token);cleanup(bridge?.remove(room,me))}
     return send(200,{})
    }
@@ -98,7 +148,7 @@ export function createApp(domain,key,config=process.env,sendTurn=fetch,bridge=cr
     if(bridge){
      try{await Promise.all([...current.people.values()].filter(p=>id==='all'||p.id===id).map(p=>p.pending))}
      catch{return fail('LiveKit izinleri güncellenemedi.',502)}
-     if(current!==room)return fail('Oturum bitti.',401)
+     if(rooms.get(current.code)!==current)return fail('Oturum bitti.',401)
     }
    }else if(action==='ice'){
     if(!seats().includes(me))return fail('Yayın izni yok.',403)
@@ -143,7 +193,8 @@ export function createApp(domain,key,config=process.env,sendTurn=fetch,bridge=cr
     return send(200,{})
    }else if(action!=='state'){
     if(!admin)return fail('Yönetici yetkisi gerekli.',403)
-    if(action==='lock')room.locked=!room.locked
+    if(action==='lobby'){room.waiting=!room.waiting}
+    else if(action==='lock')room.locked=!room.locked
     else{
      const target=[...room.people].find(([k,p])=>k!==token&&p.id===id)
      if(!target)return fail('Katılımcı bulunamadı.')
@@ -153,7 +204,7 @@ export function createApp(domain,key,config=process.env,sendTurn=fetch,bridge=cr
     }
    }
    const people=[...room.people.values()]
-   send(200,{...(me.active?{messages:room.messages,hand:!!me.hand,hands:people.filter(p=>p.active&&p.hand).map(p=>p.name)}:{}),cloud:!!bridge,myRules:me.rules||{},seat:bridge?me.active:seats().includes(me),defaults:room.defaults||{},admin,title:room.title,active:me.active,count:people.filter(p=>p.active).length,
+   send(200,{...(me.active?{roster:people.filter(p=>p.active).map(p=>p.name),messages:room.messages,hand:!!me.hand,hands:people.filter(p=>p.active&&p.hand).map(p=>p.name)}:{}),waiting:room.waiting,cloud:!!bridge,myRules:me.rules||{},seat:bridge?me.active:seats().includes(me),defaults:room.defaults||{},admin,title:room.title,active:me.active,count:people.filter(p=>p.active).length,
     ...(admin?{code:room.code,pin:room.pin,locked:room.locked,people:people.slice(1).map(({id,name,active,rules,media,hand})=>({id,name,active,rules,media,hand}))}:{})})
   }catch{send(400,{error:'İstek okunamadı.'})}
  })

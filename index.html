@@ -67,19 +67,25 @@ figure figcaption{z-index:1}
 #gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px;max-height:68vh;overflow:auto}
 #gallery .presentation{grid-column:1/-1;aspect-ratio:16/9}
 #gallery figcaption{max-width:92%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-</style>
-<header><strong>VİZO</strong><a href="/test" target="_blank" rel="noopener">Kamera ve mikrofon testi ↗</a></header>
+</style><link rel="stylesheet" href="/meeting.css">
+<header><strong>VİZO</strong><button class="deskLink" type="button">Yönetici paneli</button><a href="/test" target="_blank" rel="noopener">Kamera ve mikrofon testi ↗</a></header>
 <div id="home">
-<article><small>DENEME SÜRÜMÜ</small><h1>Mesafeleri kaldır.</h1><p>Bir toplantı oluşturun veya davet kodunuzla katılın.</p></article>
+<article><small>VİZO TOPLANTILARI</small><h1>Mesafeleri kaldır.</h1><p>Bir toplantı oluşturun veya davet kodunuzla katılın.</p></article>
 <div class="grid">
-<form id="create"><h2>Yeni toplantı</h2><label>Yönetici adı<input name="name" required maxlength="60" placeholder="Adınız ve soyadınız"></label>
-<label>Toplantı başlığı<input name="title" required maxlength="60" placeholder="Örn. Haftalık değerlendirme"></label><label id="auth" hidden>Yönetici anahtarı<input name="adminKey" type="password" autocomplete="off" disabled></label><button>Toplantı oluştur</button></form>
+<form id="create"><h2>Yeni toplantı</h2><label>Adınız<input name="name" required maxlength="60" placeholder="Adınız ve soyadınız"></label>
+<label>Toplantı başlığı<input name="title" required maxlength="60" placeholder="Örn. Haftalık değerlendirme"></label><label class="check"><input id="lobby" type="checkbox" checked> Bekleme odası</label>
+<button id="ask">Onay kodu iste</button></form>
+<form id="verify" hidden><h2>Toplantı açma onayı</h2><p id="reference"></p><label>Yöneticiden aldığınız kod<input required name="otp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code"></label><button>Toplantıyı başlat</button><button type="button" id="cancelAsk" class="dark">Geri dön</button></form>
 <form id="join"><h2>Toplantıya katıl</h2><label>Katılımcı adı<input name="name" required maxlength="60" placeholder="Adınız ve soyadınız"></label>
 <div class="pair"><label>Toplantı kodu<input name="code" inputmode="numeric" required pattern="[0-9]{6}" placeholder="6 rakam"></label>
-<label>Şifre<input name="pin" type="password" inputmode="numeric" required pattern="[0-9]{6}" placeholder="6 rakam"></label></div><button class="dark">Giriş isteği gönder</button></form>
+<label>Şifre<input name="pin" type="password" inputmode="numeric" required pattern="[0-9]{6}" placeholder="6 rakam"></label></div><button class="dark">Toplantıya katıl</button></form>
 </div></div>
 <div id="room" hidden><article><small id="role"></small><h1 id="title"></h1><p id="info"></p></article>
-<div id="stage" hidden><div id="layout"><div id="studio" hidden>
+<div id="stage" hidden>
+<div id="bar"><b id="topic"></b><button id="invite">Davet</button><button id="people">Katılımcılar</button><button class="deskLink" id="deskRoom" hidden>Onaylar</button>
+<select id="view" aria-label="Görünüm"><option value="auto">Otomatik</option><option value="grid">Galeri</option><option value="speaker">Konuşmacı</option><option value="share">Paylaşım</option><option value="self">Kendimi sabitle</option></select>
+<div id="pages" hidden><button id="prev" aria-label="Önceki">‹</button><span id="page"></span><button id="next" aria-label="Sonraki">›</button></div></div>
+<div id="notice" role="alert"></div><div id="layout"><div id="studio" hidden>
 <div class="grid"><figure><video id="local" autoplay muted playsinline></video><div class="placeholder" id="localOff">Kamera kapalı</div><figcaption>Siz</figcaption></figure>
 <figure><video id="remote" autoplay playsinline controls></video><div class="placeholder" id="remoteOff">Bağlantı bekleniyor</div><figcaption id="peer"></figcaption></figure></div>
 
@@ -87,11 +93,15 @@ figure figcaption{z-index:1}
 <aside id="chat" hidden><h2>Toplantı sohbeti</h2><div id="log" role="log"></div>
 <form id="compose"><input id="draft" aria-label="Mesaj" maxlength="500" required placeholder="Herkese yazın"><button>Gönder</button></form></aside></div>
 <div id="hands" aria-live="polite"></div>
-<div id="tools"><button id="audio">Mikrofonu aç</button><button id="video">Kamerayı aç</button><button id="screen">Ekran paylaş</button><button id="hear">Sesi etkinleştir</button>
+<div id="tools"><button id="settings">Ayarlar</button><button id="audio">Mikrofonu aç</button><button id="video">Kamerayı aç</button><button id="screen">Ekran paylaş</button><button id="hear">Sesi etkinleştir</button>
 <button id="hand">El kaldır</button><button id="toggleChat">Sohbet</button><button id="full">Tam ekran</button><button id="exit">Ayrıl</button></div></div><p id="limit" hidden>Yerel görüntülü deneme iki kişiyle sınırlı. Sohbeti ve el kaldırmayı kullanabilirsiniz.</p>
 <div id="panel" hidden><div class="grid"><section><h2>Bekleme odası</h2><div id="waiting"></div></section><section><h2>Katılımcılar</h2><div id="bulk" class="line"></div><div id="members"></div></section></div></div>
 <div class="line" style="margin:22px 0"><button id="lock" class="dark"></button><button id="leave" class="danger"></button></div></div>
-<p id="error" role="alert"></p><footer>Tek toplantı odası · Yönetici ve bekleyenler dahil en fazla 100 kişi · Görüntülü deneme yönetici ve ilk kabul edilen katılımcıyla sınırlı.</footer>
+<p id="error" role="alert"></p><footer>Tüm odalarda yöneticiler ve bekleyenler dahil en fazla 100 kişi.</footer>
+<dialog id="desk"><button class="close">Kapat</button><h2>Yönetici paneli</h2><form id="login"><label>Yönetici anahtarı<input name="adminKey" type="password" autocomplete="current-password"></label><button>Giriş yap</button></form>
+<div id="queue" hidden><p>Yalnızca tanıdığınız kişiye, istek numarasını doğruladıktan sonra kodu iletin.</p><div id="requests"></div><button class="dark" id="logout">Oturumu kapat</button></div><p id="deskError"></p></dialog>
+<dialog id="options"><button class="close">Kapat</button><h2>Cihaz ayarları</h2><label>Mikrofon<select id="audioinput"></select></label><label>Kamera<select id="videoinput"></select></label><label>Hoparlör<select id="audiooutput"></select></label><label class="check"><input type="checkbox" id="mirror" checked> Kendimi aynala</label><p id="deviceMsg"></p></dialog>
+<dialog id="details"><button class="close">Kapat</button><h2>Toplantı bilgileri</h2><p id="codes"></p><button id="copy">Daveti kopyala</button></dialog>
 <script>
 const get=id=>document.getElementById(id)
 let token=sessionStorage.vizo,busy=false,last=''
@@ -121,6 +131,7 @@ function discussion(s){
  get('exit').textContent=s.admin?'Herkes için bitir':'Ayrıl'
 }
 function reset(){
+ leaveStudio()
  if(document.fullscreenElement)document.exitFullscreen()
  seen=rendered=latest=0;get('log').replaceChildren();get('draft').value='';get('chat').hidden=true;get('toggleChat').classList.remove('on')
 stopMedia();delete sessionStorage.vizo;token=null;last='';get('room').hidden=true;get('home').hidden=false}
@@ -132,9 +143,10 @@ function draw(s){
  get('role').textContent=s.admin?'YÖNETİCİ PANELİ':s.active?'KATILIMCI':'BEKLEME ODASI'
  get('title').textContent=s.title
  get('info').textContent=s.admin?'Kod  '+s.code+'   ·   Şifre  '+s.pin+'   ·   İçeride '+s.count+' kişi   ·   '+(s.locked?'Kilitli':'Girişe açık'):s.active?'Girişiniz onaylandı. İçeride '+s.count+' kişi var.':'Yönetici onayı bekleniyor…'
- get('leave').hidden=s.active;get('leave').parentElement.hidden=s.active&&!s.admin
+ get('leave').hidden=s.active;get('leave').parentElement.hidden=s.active
  get('leave').textContent=s.admin?'Herkes için bitir':'Ayrıl'
- get('panel').hidden=get('lock').hidden=!s.admin
+ showStudio(s)
+ get("lock").hidden=!s.admin
  if(!s.admin)return
  get('lock').textContent=s.locked?'Kilidi aç':'Toplantıyı kilitle'
  get('waiting').textContent=s.people.some(p=>!p.active)?'':'Bekleyen kimse yok.'
@@ -161,7 +173,13 @@ function draw(s){
  }
 }
 async function call(action,data={}){
- if(busy)return
+ if(busy){
+ if(action!=='state'){
+ const original=token
+ setTimeout(()=>{if(original===token)call(action,data)},120)
+ }
+ return
+ }
  busy=true
  try{
  const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,token,...data})})
@@ -169,23 +187,19 @@ async function call(action,data={}){
  if(r.status===401)reset()
  if(!r.ok)throw Error(s.error||'İşlem yapılamadı.')
  get('error').textContent=''
+ if(action!=='state')get('notice').textContent=''
  if(action==='leave')return reset()
- if(s.token){get('create').reset();token=sessionStorage.vizo=s.token;get('join').reset();busy=false;return await call('state')}
+ if(s.token){clearAsk();get('create').reset();token=sessionStorage.vizo=s.token;get('join').reset();busy=false;return await call('state')}
  draw(s)
  if(action==="chat")get("draft").value=""
- }catch(e){get('error').textContent=e.message}finally{busy=false}
-}
-if(location.protocol==='https:'){
- get('auth').hidden=false
- const field=get('auth').querySelector('input')
- field.disabled=false;field.required=true
+ }catch(e){get('error').textContent=e.message;get('notice').textContent=e.message}finally{busy=false}
 }
 for(const form of document.forms)form.onsubmit=e=>{e.preventDefault();call(form.id,Object.fromEntries(new FormData(form)))}
 get('compose').onsubmit=e=>{e.preventDefault();call('chat',{message:get('draft').value})}
 get('hand').onclick=()=>call('hand',{enabled:!raised})
 get('exit').onclick=()=>get('leave').click()
 get('toggleChat').onclick=()=>{
- const chat=get('chat');chat.hidden=!chat.hidden
+ get('panel').hidden=true;const chat=get('chat');chat.hidden=!chat.hidden
  get('toggleChat').classList.toggle('on',!chat.hidden)
  if(!chat.hidden){seen=latest;get('toggleChat').textContent='Sohbet';get('log').scrollTop=get('log').scrollHeight;get('draft').focus()}
 }
@@ -195,7 +209,7 @@ get('full').onclick=async()=>{
 }
 document.onfullscreenchange=()=>get('full').textContent=document.fullscreenElement?'Küçült':'Tam ekran'
 get('lock').onclick=()=>call('lock')
-get('leave').onclick=()=>{if(get('panel').hidden||confirm('Toplantı herkes için bitirilsin mi?'))call('leave')}
+get('leave').onclick=()=>{if(!isHost||confirm('Toplantı herkes için bitirilsin mi?'))call('leave')}
 let session,pc,peerId,tracks={},rules={},senders={},lastSeen=0
 const labels={audio:'Mikrofon',video:'Kamera',screen:'Ekran paylaşımı'}
 function refresh(){
@@ -350,11 +364,15 @@ async function startCloud(s){
  keep.add(id)
  const local=participant===room.localParticipant
  const old=items.get(id)
- if(old&&old.track===track)return
+ if(old&&old.track===track){
+ if(!audio)old.el.classList.toggle('mutedMic',!participant.isMicrophoneEnabled)
+ return
+ }
  old?.remove()
  const el=document.createElement(audio?'div':'figure')
  if(audio)el.hidden=true
  if(screen)el.className='presentation'
+ if(!audio){decorate(el,id,participant,local,screen);el.classList.toggle('mutedMic',!participant.isMicrophoneEnabled)}
  let media
  if(track){
  media=track.attach()
@@ -368,11 +386,11 @@ async function startCloud(s){
  el.append(caption)
  if(!track){
  const badge=document.createElement('div')
- badge.className='placeholder';badge.textContent='Kamera kapalı';el.prepend(badge)
+ badge.className='placeholder';badge.textContent=(participant.name||'V').split(/ +/).slice(0,2).map(w=>w[0]).join('').toLocaleUpperCase('tr');el.prepend(badge)
  }
  }
  if(screen)box.prepend(el);else box.append(el)
- items.set(id,{track,remove(){if(media)track.detach(media);el.remove()}})
+ items.set(id,{track,el,remove(){if(media)track.detach(media);el.remove()}})
  }
  for(const p of [room.localParticipant,...room.remoteParticipants.values()]){
  const camera=p.getTrackPublication(S.Camera)
@@ -384,8 +402,10 @@ async function startCloud(s){
  }
  }
  for(const [id,item] of items)if(!keep.has(id)){item.remove();items.delete(id)}
+ arrange()
  }
  c.render=render
+ room.on(E.ActiveSpeakersChanged,list=>{if(c===cloud){if(list.length)speaker=list[0].identity;talking=new Set(list.map(p=>p.identity));arrange()}})
  for(const event of [E.ParticipantConnected,E.ParticipantDisconnected,E.TrackSubscribed,E.TrackUnsubscribed,E.TrackMuted,E.TrackUnmuted,E.LocalTrackPublished,E.LocalTrackUnpublished]){
  room.on(event,()=>{if(c===cloud){render();controls()}})
  }
@@ -469,6 +489,7 @@ function startMedia(s){
  poll()
 }
 
+</script><script src="/meeting.js"></script><script>
 if(token){get('home').hidden=true;call('state')}
 setInterval(()=>{if(token)call('state')},1500)
 </script></html>

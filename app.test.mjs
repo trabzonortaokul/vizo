@@ -125,3 +125,47 @@ test('LiveKit admission, permissions and room limit with simulated SDK',async t=
  assert.equal(removed,id)
  await post('ticket',guest,401)
 })
+test('Yönetici oturumu, tek kullanımlık kod, çoklu oda ve bekleme tercihi',async t=>{
+ const key='y'.repeat(32)
+ const server=createApp(null,key,{}).listen(0,'127.0.0.1')
+ t.after(()=>server.close())
+ await new Promise(r=>server.once('listening',r))
+ const origin='http://127.0.0.1:'+server.address().port
+ let cookie=''
+ async function send(action,data={},admin=false,status=200){
+ const r=await fetch(origin+'/api',{method:'POST',headers:{origin,cookie:admin?cookie:'','Content-Type':'application/json'},body:JSON.stringify({action,...data})})
+ const body=await r.json()
+ assert.equal(r.status,status,action+' '+body.error)
+ if(action==='login')cookie=r.headers.get('set-cookie').split(';')[0]
+ return body
+ }
+ for(const path of ['/','/meeting.css','/meeting.js'])assert.equal((await fetch(origin+path)).status,200)
+ const info={title:'Ders',name:'Hoca',waiting:false}
+ await send('create',info,false,403)
+ await send('login',{adminKey:key})
+ const a=await send('create',info,true)
+ const req=await send('ask',info)
+ assert.equal(req.otp,undefined)
+ assert.equal((await send('desk')).requests,undefined)
+ const {requests:[{otp}]}=await send('desk',{},true)
+ await send('create',{...req,otp:'000000'},false,403)
+ const b=await send('create',{...req,otp,title:'Changed'})
+ await send('create',{...req,otp},false,403)
+ const state=await send('state',b)
+ assert.equal(state.title,'Ders')
+ assert.equal(state.waiting,false)
+ const invite={code:state.code,pin:state.pin,name:'Test'}
+ const guest=await send('join',invite)
+ assert.equal((await send('state',guest)).active,true)
+ await send('chat',{...guest,message:'selam'})
+ assert.equal((await send('state',a)).messages.length,0)
+ await send('lobby',guest,false,403)
+ await send('lobby',b)
+ const guest2=await send('join',invite)
+ assert.equal((await send('state',guest2)).active,false)
+ await send('leave',b)
+ await send('state',guest,false,401)
+ assert.equal((await send('state',a)).count,1)
+ await send('logout',{},true)
+ await send('create',info,true,403)
+})
