@@ -66,10 +66,10 @@ figure figcaption{z-index:1}
 </style>
 <header><strong>VİZO</strong><a href="/test" target="_blank" rel="noopener">Kamera ve mikrofon testi ↗</a></header>
 <div id="home">
-<article><small>YEREL ÖNİZLEME</small><h1>Mesafeleri kaldır.</h1><p>Bir toplantı oluşturun veya davet kodunuzla katılın.</p></article>
+<article><small>DENEME SÜRÜMÜ</small><h1>Mesafeleri kaldır.</h1><p>Bir toplantı oluşturun veya davet kodunuzla katılın.</p></article>
 <div class="grid">
 <form id="create"><h2>Yeni toplantı</h2><label>Yönetici adı<input name="name" required maxlength="60" placeholder="Adınız ve soyadınız"></label>
-<label>Toplantı başlığı<input name="title" required maxlength="60" placeholder="Örn. Haftalık değerlendirme"></label><button>Toplantı oluştur</button></form>
+<label>Toplantı başlığı<input name="title" required maxlength="60" placeholder="Örn. Haftalık değerlendirme"></label><label id="auth" hidden>Yönetici anahtarı<input name="adminKey" type="password" autocomplete="off" disabled></label><button>Toplantı oluştur</button></form>
 <form id="join"><h2>Toplantıya katıl</h2><label>Katılımcı adı<input name="name" required maxlength="60" placeholder="Adınız ve soyadınız"></label>
 <div class="pair"><label>Toplantı kodu<input name="code" inputmode="numeric" required pattern="[0-9]{6}" placeholder="6 rakam"></label>
 <label>Şifre<input name="pin" type="password" inputmode="numeric" required pattern="[0-9]{6}" placeholder="6 rakam"></label></div><button class="dark">Giriş isteği gönder</button></form>
@@ -87,7 +87,7 @@ figure figcaption{z-index:1}
 <button id="hand">El kaldır</button><button id="toggleChat">Sohbet</button><button id="full">Tam ekran</button><button id="exit">Ayrıl</button></div></div><p id="limit" hidden>Yerel görüntülü deneme iki kişiyle sınırlı. Sohbeti ve el kaldırmayı kullanabilirsiniz.</p>
 <div id="panel" hidden><div class="grid"><section><h2>Bekleme odası</h2><div id="waiting"></div></section><section><h2>Katılımcılar</h2><div id="bulk" class="line"></div><div id="members"></div></section></div></div>
 <div class="line" style="margin:22px 0"><button id="lock" class="dark"></button><button id="leave" class="danger"></button></div></div>
-<p id="error" role="alert"></p><footer>Bu bilgisayarda tek oda · Yönetici ve bekleyenler dahil en fazla 100 kişi · Görüntülü deneme yönetici ve ilk kabul edilen katılımcıyla sınırlı.</footer>
+<p id="error" role="alert"></p><footer>Tek toplantı odası · Yönetici ve bekleyenler dahil en fazla 100 kişi · Görüntülü deneme yönetici ve ilk kabul edilen katılımcıyla sınırlı.</footer>
 <script>
 const get=id=>document.getElementById(id)
 let token=sessionStorage.vizo,busy=false,last=''
@@ -166,10 +166,15 @@ async function call(action,data={}){
  if(!r.ok)throw Error(s.error||'İşlem yapılamadı.')
  get('error').textContent=''
  if(action==='leave')return reset()
- if(s.token){token=sessionStorage.vizo=s.token;get('join').reset();busy=false;return await call('state')}
+ if(s.token){get('create').reset();token=sessionStorage.vizo=s.token;get('join').reset();busy=false;return await call('state')}
  draw(s)
  if(action==="chat")get("draft").value=""
  }catch(e){get('error').textContent=e.message}finally{busy=false}
+}
+if(location.protocol==='https:'){
+ get('auth').hidden=false
+ const field=get('auth').querySelector('input')
+ field.disabled=false;field.required=true
 }
 for(const form of document.forms)form.onsubmit=e=>{e.preventDefault();call(form.id,Object.fromEntries(new FormData(form)))}
 get('compose').onsubmit=e=>{e.preventDefault();call('chat',{message:get('draft').value})}

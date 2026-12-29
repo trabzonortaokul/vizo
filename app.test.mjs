@@ -61,3 +61,18 @@ test('Yerel oda, yetki ve kapasite',async t=>{
  await post('leave',host)
  await post('state',host,401)
 })
+test('Hosted creation requires a server secret',async t=>{
+ assert.throws(()=>createApp('test.invalid','short'))
+ const key='x'.repeat(32)
+ const server=createApp('test.invalid',key).listen(0,'127.0.0.1')
+ t.after(()=>server.close())
+ await new Promise(r=>server.once('listening',r))
+ const {request}=await import('node:http')
+ function create(adminKey){return new Promise((resolve,reject)=>{
+ const req=request({hostname:'127.0.0.1',port:server.address().port,path:'/api',method:'POST',headers:{Host:'test.invalid',Origin:'https://test.invalid','Content-Type':'application/json'}},r=>{r.resume();resolve(r.statusCode)})
+ req.on('error',reject)
+ req.end(JSON.stringify({action:'create',name:'Test',title:'Test',adminKey}))
+ })}
+ assert.equal(await create('wrong'),403)
+ assert.equal(await create(key),200)
+})

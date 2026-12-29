@@ -5,7 +5,8 @@ const pages=new Map([['/','index.html'],['/test','devices.html']])
 const random=()=>randomBytes(24).toString('hex')
 const digits=()=>String(randomInt(100000,1000000))
 const clean=v=>typeof v==='string'?v.trim().slice(0,60):''
-export function createApp(){
+export function createApp(domain,key){
+ if(domain&&(!key||key.length<24))throw Error('VIZO_ADMIN_KEY en az 24 karakter olmalı')
  let room, attempts=[]
  return createServer(async(req,res)=>{
   res.setHeader('Cache-Control','no-store')
@@ -17,11 +18,11 @@ export function createApp(){
     return res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}).end(page)
    }
    if(req.method!=='POST'||req.url!=='/api')return send(404,{})
-   if(req.headers.host!=='127.0.0.1:'+req.socket.localPort||req.headers.origin!=='http://'+req.headers.host||req.headers['content-type']!=='application/json')return send(403,{})
+   if(req.headers.host!==(domain||'127.0.0.1:'+req.socket.localPort)||req.headers.origin!==(domain?'https://':'http://')+req.headers.host||req.headers['content-type']!=='application/json')return send(403,{})
    let raw=''
    req.setEncoding('utf8')
    for await(const chunk of req){raw+=chunk;if(raw.length>65536)return send(413,{})}
-   const {action,token,name,title,code,pin,id,device,enabled,description,instance,message}=JSON.parse(raw)
+   const {action,token,name,title,code,pin,id,device,enabled,description,instance,message,adminKey}=JSON.parse(raw)
    const now=Date.now()
    if(room){
     for(const [k,p] of room.people)if(now-p.last>180000)room.people.delete(k)
@@ -29,6 +30,7 @@ export function createApp(){
    }
    const fail=(error,status=400)=>send(status,{error})
    if(action==='create'){
+    if(domain&&adminKey!==key)return fail('Yönetici anahtarı geçersiz.',403)
     if(room)return fail('Bir toplantı zaten açık. Önce mevcut toplantıyı bitirin.')
     if(!clean(name)||!clean(title))return fail('Ad ve toplantı başlığı gerekli.')
     const host=random()
