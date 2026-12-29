@@ -2,7 +2,11 @@ import {createApp} from './app.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 test('Yerel oda, yetki ve kapasite',async t=>{
- const server=createApp().listen(0,'127.0.0.1')
+ let calls=0
+ const server=createApp(null,null,{TURN_KEY_ID:'mock',TURN_KEY_API_TOKEN:'test-secret'},async()=>{
+ calls++
+ return {ok:true,json:async()=>({iceServers:[{urls:['turn:example.org:53','turns:example.org:443'],username:'test',credential:'temporary'}]})}
+ }).listen(0,'127.0.0.1')
  t.after(()=>server.close())
  await new Promise(r=>server.once('listening',r))
  const origin='http://127.0.0.1:'+server.address().port
@@ -21,6 +25,8 @@ test('Yerel oda, yetki ve kapasite',async t=>{
  await post('presence',{...guest,instance:'b'},403)
  await post('policy',{...guest,id:'all',device:'video',enabled:false},403)
  await post('chat',{...guest,message:'test'},403)
+ await post('ice',guest,403)
+ assert.equal(calls,0)
  await post('hand',{...guest,enabled:true},403)
  await post('chat',{...host,message:'Merhaba'})
  assert.equal((await post('state',guest)).messages,undefined)
@@ -37,6 +43,12 @@ test('Yerel oda, yetki ve kapasite',async t=>{
  assert.deepEqual((await post('state',host)).hands,['B'])
  await post('hand',{...host,id})
  assert.equal((await post('state',guest)).hand,false)
+ const ice=await post('ice',guest)
+ assert.equal(ice.mode,'ready')
+ assert.deepEqual(ice.iceServers[0].urls,['turns:example.org:443'])
+ await post('ice',guest)
+ assert.equal(calls,1)
+ assert.equal(JSON.stringify(await post('state',host)).includes('temporary'),false)
  const a={...host,instance:'a'},b={...guest,instance:'b'}
  await post('presence',a)
  const peer=(await post('presence',b)).peer

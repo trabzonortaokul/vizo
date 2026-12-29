@@ -5,7 +5,7 @@ const pages=new Map([['/','index.html'],['/test','devices.html']])
 const random=()=>randomBytes(24).toString('hex')
 const digits=()=>String(randomInt(100000,1000000))
 const clean=v=>typeof v==='string'?v.trim().slice(0,60):''
-export function createApp(domain,key){
+export function createApp(domain,key,config=process.env,sendTurn=fetch){
  if(domain&&(!key||key.length<24))throw Error('VIZO_ADMIN_KEY en az 24 karakter olmalı')
  let room, attempts=[]
  return createServer(async(req,res)=>{
@@ -77,6 +77,32 @@ export function createApp(domain,key){
     for(const p of room.people.values())if(p!==me&&(id==='all'||p.id===id)){
      p.rules={...p.rules,[device]:enabled}
     }
+   }else if(action==='ice'){
+    if(!seats().includes(me))return fail('Yayın izni yok.',403)
+    const {TURN_KEY_ID:uid,TURN_KEY_API_TOKEN:secret}=config
+    if(!uid&&!secret)return send(200,{iceServers:[],mode:'direct'})
+    if(!uid||!secret)return send(200,{iceServers:[],mode:'error'})
+    if(!me.relay||me.relay.until<now){
+     const entry=me.relay={until:now+60000}
+     entry.data=(async()=>{
+      try{
+       const result=await sendTurn('https://rtc.live.cloudflare.com/v1/turn/keys/'+encodeURIComponent(uid)+'/credentials/generate-ice-servers',{
+        method:'POST',headers:{Authorization:'Bearer '+secret,'Content-Type':'application/json'},
+        body:JSON.stringify({ttl:14400}),signal:AbortSignal.timeout(3500),redirect:'error'})
+       if(!result.ok)throw Error()
+       const data=await result.json()
+       const iceServers=data.iceServers.map(({urls,username,credential})=>({
+        urls:[].concat(urls).filter(u=>/^(turns?|stun):/.test(u)&&!/:53($|[?])/.test(u)),username,credential
+       })).filter(x=>x.urls.length)
+       if(!iceServers.some(x=>x.credential&&x.username&&x.urls.some(u=>/^turns?:/.test(u))))throw Error()
+       entry.until=now+1800000
+       return {iceServers,mode:'ready'}
+      }catch{return {iceServers:[],mode:'error'}}
+     })()
+    }
+    const settings=await me.relay.data
+    if(room?.people.get(token)!==me)return fail('Oturum bitti.',401)
+    return send(200,settings)
    }else if(action==='signal'||action==='presence'){
     if(!seats().includes(me))return fail('Yayın izni yok.',403)
     if(action==='presence'){

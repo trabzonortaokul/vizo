@@ -237,7 +237,7 @@ async function request(action,data){
  if(!r.ok)throw Error('Bağlantı kesildi')
  return r.json()
 }
-let attempt,deadline=0,retries=0
+let relayConfig=null,attempt,deadline=0,retries=0
 async function transmit(c,p,round){
  await c.setLocalDescription()
  if(c.iceGatheringState!=='complete')await new Promise(resolve=>{
@@ -255,7 +255,7 @@ function connectPeer(p,admin,round){
  peerId=p.instance
  attempt=round
  deadline=Date.now()+24000
- const iceServers=location.protocol==='https:'?[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302']}]:[]
+ const iceServers=relayConfig?.iceServers.length?relayConfig.iceServers:location.protocol==='https:'?[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302']}]:[]
  const c=pc=new RTCPeerConnection({iceServers})
  const incoming=new MediaStream()
  const remote=get('remote')
@@ -283,10 +283,17 @@ function startMedia(s){
  if(session)return
  get('studio').hidden=false
  const instance=session=crypto.randomUUID()
+ relayConfig=null
+ get('status').textContent='Bağlantı ayarları alınıyor…'
  lastSeen=Date.now()
  async function poll(){
  if(session!==instance)return
  try{
+ if(!relayConfig||Date.now()>relayConfig.refreshAt){
+ const settings=await request('ice',{}).catch(()=>({iceServers:[],mode:'error'}))
+ if(session!==instance)return
+ relayConfig={...settings,refreshAt:Date.now()+(settings.mode==='error'?65000:1900000)}
+ }
  const {peer:p,inbox,rules:next}=await request('presence',{instance,enabled:Object.fromEntries(Object.keys(tracks).map(k=>[k,true]))})
  if(session!==instance)return
  lastSeen=Date.now();rules=next
@@ -324,7 +331,7 @@ function startMedia(s){
  const k=t.kind==='audio'?'audio':p.media?.screen?'screen':'video'
  t.enabled=p.rules[k]!==false&&!!p.media?.[k]
  }
- get('status').textContent=!p?'Katılımcı bekleniyor.':pc?.connectionState==='connected'?'Bağlandı · Ses gelmiyorsa Sesi etkinleştir düğmesine basın.':Date.now()>deadline?'Bağlantı kurulamadı. İki cihazı aynı Wi-Fi ağına bağlayıp sayfayı yenileyin.':retries?'Bağlantı yeniden deneniyor…':'Ses ve görüntü bağlantısı kuruluyor…'
+ get('status').textContent=!p?'Katılımcı bekleniyor.':pc?.connectionState==='connected'?'Bağlandı · Ses gelmiyorsa Sesi etkinleştir düğmesine basın.':Date.now()>deadline?'Bağlantı kurulamadı. '+(relayConfig.mode==='ready'?'TURN etkin. Sayfayı yenileyin.':relayConfig.mode==='error'?'TURN ayarları alınamadı.':'TURN ayarlı değil.')+'':retries?'Bağlantı yeniden deneniyor…':'Ses ve görüntü bağlantısı kuruluyor…'
  }catch{
  if(session!==instance)return
  get('status').textContent='Bağlantı kontrol ediliyor…'
