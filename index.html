@@ -237,17 +237,46 @@ async function request(action,data){
  if(!r.ok)throw Error('Bağlantı kesildi')
  return r.json()
 }
-async function transmit(c,p){
+let attempt,deadline=0,retries=0
+async function transmit(c,p,round){
  await c.setLocalDescription()
  if(c.iceGatheringState!=='complete')await new Promise(resolve=>{
  c.onicegatheringstatechange=()=>{if(c.iceGatheringState==='complete')resolve()}
- setTimeout(resolve,2500)
+ setTimeout(resolve,6500)
  })
- if(c===pc)await request('signal',{id:p.id,instance:p.instance,description:c.localDescription})
+ if(c===pc)await request('signal',{attempt:round,id:p.id,instance:p.instance,description:c.localDescription})
 }
 function bindTracks(c){
  senders=Object.fromEntries(c.getTransceivers().map(t=>{t.direction='sendrecv';return [t.receiver.track.kind,t.sender]}))
  refresh()
+}
+function connectPeer(p,admin,round){
+ disconnect()
+ peerId=p.instance
+ attempt=round
+ deadline=Date.now()+24000
+ const iceServers=location.protocol==='https:'?[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302']}]:[]
+ const c=pc=new RTCPeerConnection({iceServers})
+ const incoming=new MediaStream()
+ const remote=get('remote')
+ remote.srcObject=incoming
+ c.ontrack=e=>{
+ if(pc!==c)return
+ incoming.addTrack(e.track)
+ remote.play().catch(()=>{
+ if(pc!==c||!remote.paused)return
+ remote.muted=true
+ remote.play().catch(()=>{})
+ })
+ }
+ if(admin){
+ c.addTransceiver('audio');c.addTransceiver('video');bindTracks(c)
+ sendDescription(c,p,round)
+ }
+ return c
+}
+function sendDescription(c,p,round){
+ transmit(c,p,round).catch(()=>{if(c===pc)deadline=Date.now()})
 }
 function startMedia(s){
  if(!s.seat)return stopMedia()
@@ -263,25 +292,20 @@ function startMedia(s){
  lastSeen=Date.now();rules=next
  for(const k in tracks)if(rules[k]===false)off(k)
  refresh()
- if(peerId!==p?.instance||pc?.connectionState==='failed'){
- disconnect()
- if(p){
- peerId=p.instance
- const c=pc=new RTCPeerConnection()
- const incoming=new MediaStream()
- get('remote').srcObject=incoming
- c.ontrack=e=>{incoming.addTrack(e.track);get('remote').play().catch(()=>{})}
- if(s.admin){
- c.addTransceiver('audio');c.addTransceiver('video');bindTracks(c)
- await transmit(c,p)
+ if(!p){if(peerId)disconnect();retries=0}
+ else if(peerId!==p.instance){
+ retries=0
+ if(s.admin)connectPeer(p,true,crypto.randomUUID())
+ else{disconnect();peerId=p.instance;deadline=Date.now()+24000}
  }
+ if(p&&pc?.connectionState==='connected'){deadline=Date.now()+10000;retries=0}
+ if(p&&s.admin&&Date.now()>deadline&&retries<1){
+ retries++;connectPeer(p,true,crypto.randomUUID())
  }
- }
- if(session!==instance)return
  const grid=get('studio').querySelector('.grid')
  const remoteVideo=!!(p?.media?.video||p?.media?.screen)
- get('remoteOff').hidden=remoteVideo
- get('remoteOff').textContent=p?'Kamera kapalı':'Bağlantı bekleniyor'
+ get('remoteOff').hidden=remoteVideo&&pc?.connectionState==='connected'
+ get('remoteOff').textContent=!p?'Katılımcı bekleniyor':pc?.connectionState!=='connected'?'Görüntü bağlantısı bekleniyor':'Kamera kapalı'
  get('remote').controls=remoteVideo
  const sharing=!!tracks.screen||!!p?.media?.screen
  grid.classList.toggle('sharing',sharing)
@@ -290,16 +314,17 @@ function startMedia(s){
  get('peer').textContent=p?p.name:'İkinci kişi bekleniyor'
  if(p)for(const item of inbox){
  if(item.from!==p.instance)continue
- const c=pc
+ if(s.admin&&(item.attempt!==attempt||pc?.signalingState!=='have-local-offer'))continue
+ const c=s.admin?pc:connectPeer(p,false,item.attempt)
  await c.setRemoteDescription(item.description)
  if(c!==pc)return
- if(!s.admin){bindTracks(c);await transmit(c,p)}
+ if(!s.admin){bindTracks(c);sendDescription(c,p,item.attempt)}
  }
  if(p)for(const t of get('remote').srcObject?.getTracks()||[]){
  const k=t.kind==='audio'?'audio':p.media?.screen?'screen':'video'
  t.enabled=p.rules[k]!==false&&!!p.media?.[k]
  }
- get('status').textContent=!p?'Katılımcı bağlandığında görüşme başlayacak.':pc?.connectionState==='connected'?'Bağlandı · Ses gelmiyorsa Sesi etkinleştir düğmesine basın.':'Bağlanıyor…'
+ get('status').textContent=!p?'Katılımcı bekleniyor.':pc?.connectionState==='connected'?'Bağlandı · Ses gelmiyorsa Sesi etkinleştir düğmesine basın.':Date.now()>deadline?'Bağlantı kurulamadı. İki cihazı aynı Wi-Fi ağına bağlayıp sayfayı yenileyin.':retries?'Bağlantı yeniden deneniyor…':'Ses ve görüntü bağlantısı kuruluyor…'
  }catch{
  if(session!==instance)return
  get('status').textContent='Bağlantı kontrol ediliyor…'

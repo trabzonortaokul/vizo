@@ -41,8 +41,10 @@ test('Yerel oda, yetki ve kapasite',async t=>{
  await post('presence',a)
  const peer=(await post('presence',b)).peer
  assert.equal(peer.instance,'a')
- await post('signal',{...host,id,instance:'b',description:{type:'offer',sdp:'test'}})
- assert.equal((await post('presence',b)).inbox[0].description.sdp,'test')
+ await post('signal',{...host,id,instance:'b',attempt:'run1',description:{type:'offer',sdp:'test'}})
+ const offer=(await post('presence',b)).inbox[0]
+ assert.equal(offer.attempt,'run1')
+ assert.equal(offer.description.sdp,'test')
  await post('signal',{...guest,id:peer.id,instance:'a',description:{type:'answer',sdp:'reply'}})
  assert.equal((await post('presence',a)).inbox[0].description.sdp,'reply')
  for(const device of ['video','audio','screen']){

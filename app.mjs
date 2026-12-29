@@ -22,7 +22,7 @@ export function createApp(domain,key){
    let raw=''
    req.setEncoding('utf8')
    for await(const chunk of req){raw+=chunk;if(raw.length>65536)return send(413,{})}
-   const {action,token,name,title,code,pin,id,device,enabled,description,instance,message,adminKey}=JSON.parse(raw)
+   const {action,token,name,title,code,pin,id,device,enabled,description,instance,attempt,message,adminKey}=JSON.parse(raw)
    const now=Date.now()
    if(room){
     for(const [k,p] of room.people)if(now-p.last>180000)room.people.delete(k)
@@ -89,7 +89,8 @@ export function createApp(domain,key){
     const peer=seats().find(p=>p.id===id&&p!==me)
     if(!peer?.instance||peer.instance!==instance||!me.instance||peer.inbox.length>=4||
      description?.type!==(admin?'offer':'answer')||typeof description.sdp!=='string')return fail('Bağlantı yenileniyor.',409)
-    peer.inbox.push({from:me.instance,description})
+    if(attempt!==undefined&&(typeof attempt!=='string'||attempt.length>64))return fail('Geçersiz oturum.')
+    peer.inbox.push({from:me.instance,description,attempt})
     return send(200,{})
    }else if(action!=='state'){
     if(!admin)return fail('Yönetici yetkisi gerekli.',403)
