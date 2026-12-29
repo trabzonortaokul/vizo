@@ -1,0 +1,310 @@
+<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VİZO • Toplantılar</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;width:min(1060px,92%);background:#f3f6fc;color:#142541;font:16px/1.55 'Segoe UI',sans-serif}
+header,.line{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}header{padding:23px 0 36px}strong{font-size:27px;letter-spacing:-1px}strong:before{content:"";display:inline-block;width:33px;height:26px;background:linear-gradient(120deg,#1664f8,#42caff);clip-path:polygon(0 0,32% 0,50% 52%,68% 0,100% 0,64% 100%,36% 100%);margin-right:8px}
+a{color:#1658ca;text-decoration:none;font-weight:600}
+article{background:radial-gradient(circle at 85% 130%,transparent 0 95px,#598bff77 96px 97px,transparent 98px 140px,#598bff66 141px 142px,transparent 143px 188px,#598bff55 189px 190px,transparent 191px),linear-gradient(115deg,#0a1e42,#184ea9);border-radius:25px;padding:34px 4%;color:white}
+h1{margin:6px 0;font-size:clamp(29px,4vw,43px);line-height:1.2;overflow-wrap:anywhere}small{color:#b7d8ff;letter-spacing:2px;font-weight:700}p{margin:6px 0;color:#596b83}article p{color:#e0eeff}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin:22px 0}
+form,section{border:1px solid #dfe6f1;background:white;border-radius:21px;padding:28px;box-shadow:0 9px 24px #193b7410}
+h2{margin:0 0 18px;font-size:22px}label{display:block;font-weight:600;font-size:14px}
+button,input{font:inherit;border-radius:11px;padding:12px 15px;border:1px solid #ced9e9;width:100%}input{margin:6px 0 18px;font-weight:400;min-width:0}
+button{cursor:pointer;background:#155ee9;color:white;border:0;font-weight:600}button:hover{filter:brightness(1.14)}.dark{background:#172e52}.danger{color:#b02337;background:#ffeef1}
+.line button{width:auto;font-size:14px;padding:9px 13px}.pair{display:flex;gap:10px}.pair label{min-width:0;flex:1}
+.row{border-top:1px solid #e5ebf3;padding:12px 0;overflow-wrap:anywhere}.row b{flex:1;min-width:80px}#error{color:#ad2039}footer{font-size:14px;color:#556680;margin-bottom:30px}
+@media(max-width:690px){.grid{grid-template-columns:1fr}form,section{padding:20px}header{padding:15px 0}}
+
+#studio{background:#0b162c;color:white;padding:16px;margin:18px 0;border-radius:20px}
+#studio .grid{margin:0 0 15px;gap:12px}
+figure{margin:0;position:relative;background:#182c50;border-radius:14px;overflow:hidden;aspect-ratio:16/10}
+figure video{width:100%;height:100%;object-fit:contain}
+figcaption{position:absolute;bottom:10px;left:10px;background:#07152dde;padding:5px 12px;border-radius:9px;font-size:14px}
+#studio button{background:#294063}#studio button.on{background:#007960}
+#studio button:disabled{opacity:.55}#studio output{color:#bcd3ff;font-size:14px}
+#panel .grid{grid-template-columns:1fr 1.6fr}.row b{flex-basis:100%}
+@media(max-width:720px){#panel .grid{grid-template-columns:1fr}}
+
+[hidden]{display:none!important}
+#room article{padding:17px 24px;border-radius:17px}
+#room h1{font-size:26px}
+#room #info{font-size:14px}
+#stage{background:#0c172b;border-radius:18px;margin:16px 0;padding:16px;color:#eff5ff}
+#studio{margin:0;padding:0}
+#layout{display:flex;gap:14px}
+#studio{flex:1;min-width:0}
+#studio .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+#studio .sharing{grid-template-columns:1fr}
+.sharing figure{aspect-ratio:16/9}
+.sharing figure.mini{display:none}
+#studio figure{background:radial-gradient(ellipse at center,#213a60,#101e36)}
+#tools{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;padding-top:13px;border-top:1px solid #293952;margin-top:12px}
+#tools button,#chat button{width:auto;font-size:14px;padding:11px 13px;background:#223655;color:white;border-radius:10px}
+#tools button:hover{background:#36537f}
+#tools button.on,#chat button{background:#145fea}
+#tools button:disabled{opacity:.52;cursor:default}
+#tools #hand.on{background:#faca62;color:#162840}
+#tools #exit{background:#aa3146}
+#hands{color:#ffdc88;font-size:14px;overflow-wrap:anywhere}
+#chat{background:#162743;padding:16px;border-radius:14px;flex:0 0 310px;min-width:0}
+#chat h2{font-size:17px;margin:0 0 9px}
+#log{height:220px;overflow:auto;overflow-wrap:anywhere;font-size:14px}
+#log p{color:#edf3ff;margin:0 0 12px;white-space:pre-wrap}
+#log b{display:block;color:#93bdff;font-size:13px}
+#chat form{display:flex;background:none;border:0;box-shadow:none;padding:0;gap:6px;margin-top:12px}
+#chat input{margin:0;padding:10px;font-size:14px}
+#stage:fullscreen{border-radius:0;margin:0;overflow:auto;display:flex;flex-direction:column;justify-content:center}
+#stage:fullscreen #studio figure{max-height:75vh}
+#stage:fullscreen #studio .grid{align-items:center;justify-items:center}
+#stage:fullscreen figure{width:100%}
+#stage:fullscreen #log{height:50vh}
+#stage:fullscreen #tools{position:sticky;bottom:0;background:#0c172b;padding-bottom:10px}
+@media(max-width:780px){#layout{display:block}#studio .grid{grid-template-columns:1fr}#chat{margin-top:12px}#tools button{padding:9px;font-size:13px}#stage{padding:10px}}
+
+figure .placeholder{position:absolute;inset:0;display:grid;place-items:center;color:#b9cbe5;background:radial-gradient(ellipse at center,#213a60,#101e36);pointer-events:none;font-size:15px}
+figure figcaption{z-index:1}
+</style>
+<header><strong>VİZO</strong><a href="/test" target="_blank" rel="noopener">Kamera ve mikrofon testi ↗</a></header>
+<div id="home">
+<article><small>YEREL ÖNİZLEME</small><h1>Mesafeleri kaldır.</h1><p>Bir toplantı oluşturun veya davet kodunuzla katılın.</p></article>
+<div class="grid">
+<form id="create"><h2>Yeni toplantı</h2><label>Yönetici adı<input name="name" required maxlength="60" placeholder="Adınız ve soyadınız"></label>
+<label>Toplantı başlığı<input name="title" required maxlength="60" placeholder="Örn. Haftalık değerlendirme"></label><button>Toplantı oluştur</button></form>
+<form id="join"><h2>Toplantıya katıl</h2><label>Katılımcı adı<input name="name" required maxlength="60" placeholder="Adınız ve soyadınız"></label>
+<div class="pair"><label>Toplantı kodu<input name="code" inputmode="numeric" required pattern="[0-9]{6}" placeholder="6 rakam"></label>
+<label>Şifre<input name="pin" type="password" inputmode="numeric" required pattern="[0-9]{6}" placeholder="6 rakam"></label></div><button class="dark">Giriş isteği gönder</button></form>
+</div></div>
+<div id="room" hidden><article><small id="role"></small><h1 id="title"></h1><p id="info"></p></article>
+<div id="stage" hidden><div id="layout"><div id="studio" hidden>
+<div class="grid"><figure><video id="local" autoplay muted playsinline></video><div class="placeholder" id="localOff">Kamera kapalı</div><figcaption>Siz</figcaption></figure>
+<figure><video id="remote" autoplay playsinline controls></video><div class="placeholder" id="remoteOff">Bağlantı bekleniyor</div><figcaption id="peer"></figcaption></figure></div>
+
+<output id="status"></output></div>
+<aside id="chat" hidden><h2>Toplantı sohbeti</h2><div id="log" role="log"></div>
+<form id="compose"><input id="draft" aria-label="Mesaj" maxlength="500" required placeholder="Herkese yazın"><button>Gönder</button></form></aside></div>
+<div id="hands" aria-live="polite"></div>
+<div id="tools"><button id="audio">Mikrofonu aç</button><button id="video">Kamerayı aç</button><button id="screen">Ekran paylaş</button><button id="hear">Sesi etkinleştir</button>
+<button id="hand">El kaldır</button><button id="toggleChat">Sohbet</button><button id="full">Tam ekran</button><button id="exit">Ayrıl</button></div></div><p id="limit" hidden>Yerel görüntülü deneme iki kişiyle sınırlı. Sohbeti ve el kaldırmayı kullanabilirsiniz.</p>
+<div id="panel" hidden><div class="grid"><section><h2>Bekleme odası</h2><div id="waiting"></div></section><section><h2>Katılımcılar</h2><div id="bulk" class="line"></div><div id="members"></div></section></div></div>
+<div class="line" style="margin:22px 0"><button id="lock" class="dark"></button><button id="leave" class="danger"></button></div></div>
+<p id="error" role="alert"></p><footer>Bu bilgisayarda tek oda · Yönetici ve bekleyenler dahil en fazla 100 kişi · Görüntülü deneme yönetici ve ilk kabul edilen katılımcıyla sınırlı.</footer>
+<script>
+const get=id=>document.getElementById(id)
+let token=sessionStorage.vizo,busy=false,last=''
+let seen=0, rendered=0,raised=false,latest=0
+function discussion(s){
+ get('stage').hidden=!s.active
+ if(!s.active)return
+ for(const k of ['audio','video','screen','hear'])get(k).hidden=!s.seat
+ raised=s.hand
+ get('hand').textContent=raised?'El indir':'El kaldır'
+ get('hand').classList.toggle('on',raised)
+ get('hands').textContent=s.hands.length?'✋ '+s.hands.join(', '):''
+ latest=s.messages.at(-1)?.seq||0
+ const log=get('log')
+ if(!latest)log.textContent='Henüz mesaj yok.'
+ if(rendered!==latest){
+ log.replaceChildren()
+ for(const msg of s.messages){
+ const b=document.createElement('b'),p=document.createElement('p')
+ b.textContent=msg.name+' · '+new Date(msg.at).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'})
+ p.textContent=msg.text;log.append(b,p)
+ }
+ rendered=latest;log.scrollTop=log.scrollHeight
+ }
+ if(!get('chat').hidden)seen=latest
+ get('toggleChat').textContent=latest>seen?'Sohbet ('+(latest-seen)+')':'Sohbet'
+ get('exit').textContent=s.admin?'Herkes için bitir':'Ayrıl'
+}
+function reset(){
+ if(document.fullscreenElement)document.exitFullscreen()
+ seen=rendered=latest=0;get('log').replaceChildren();get('draft').value='';get('chat').hidden=true;get('toggleChat').classList.remove('on')
+stopMedia();delete sessionStorage.vizo;token=null;last='';get('room').hidden=true;get('home').hidden=false}
+function draw(s){
+ const json=JSON.stringify(s)
+ if(last===json)return
+ last=json;get("limit").hidden=!s.active||s.seat;startMedia(s);discussion(s)
+ get('home').hidden=true;get('room').hidden=false
+ get('role').textContent=s.admin?'YÖNETİCİ PANELİ':s.active?'KATILIMCI':'BEKLEME ODASI'
+ get('title').textContent=s.title
+ get('info').textContent=s.admin?'Kod  '+s.code+'   ·   Şifre  '+s.pin+'   ·   İçeride '+s.count+' kişi   ·   '+(s.locked?'Kilitli':'Girişe açık'):s.active?'Girişiniz onaylandı. İçeride '+s.count+' kişi var.':'Yönetici onayı bekleniyor…'
+ get('leave').hidden=s.active;get('leave').parentElement.hidden=s.active&&!s.admin
+ get('leave').textContent=s.admin?'Herkes için bitir':'Ayrıl'
+ get('panel').hidden=get('lock').hidden=!s.admin
+ if(!s.admin)return
+ get('lock').textContent=s.locked?'Kilidi aç':'Toplantıyı kilitle'
+ get('waiting').textContent=s.people.some(p=>!p.active)?'':'Bekleyen kimse yok.'
+ get('members').textContent='Siz · Yönetici'
+ get('bulk').replaceChildren()
+ function permissions(el,id,rules={}){
+ for(const [device,label] of Object.entries({audio:'Mikrofon',video:'Kamera',screen:'Paylaşım'})){
+ const ctl=document.createElement('button'),enabled=rules[device]===false
+ ctl.textContent=(id==='all'?'Herkes · ':'')+label+(enabled?' izni ver':' kapat')
+ ctl.className='dark'
+ ctl.onclick=()=>call('policy',{id,device,enabled})
+ el.append(ctl)
+ }}
+ permissions(get('bulk'),'all',s.defaults)
+ for(const p of s.people){
+ const row=document.createElement('div'),b=document.createElement('b')
+ row.className='line row';b.textContent=p.name;row.append(b)
+ function button(label,action){const btn=document.createElement('button');btn.textContent=label;btn.onclick=()=>call(action,{id:p.id});if(action==='remove')btn.className='danger';row.append(btn)}
+ if(p.hand){b.textContent='✋ '+p.name;button('Elini indir','hand')}
+ if(p.active)permissions(row,p.id,p.rules)
+ if(!p.active)button('Kabul et','allow')
+ button(p.active?'Çıkar':'Reddet','remove')
+ get(p.active?'members':'waiting').append(row)
+ }
+}
+async function call(action,data={}){
+ if(busy)return
+ busy=true
+ try{
+ const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,token,...data})})
+ const s=await r.json()
+ if(r.status===401)reset()
+ if(!r.ok)throw Error(s.error||'İşlem yapılamadı.')
+ get('error').textContent=''
+ if(action==='leave')return reset()
+ if(s.token){token=sessionStorage.vizo=s.token;get('join').reset();busy=false;return await call('state')}
+ draw(s)
+ if(action==="chat")get("draft").value=""
+ }catch(e){get('error').textContent=e.message}finally{busy=false}
+}
+for(const form of document.forms)form.onsubmit=e=>{e.preventDefault();call(form.id,Object.fromEntries(new FormData(form)))}
+get('compose').onsubmit=e=>{e.preventDefault();call('chat',{message:get('draft').value})}
+get('hand').onclick=()=>call('hand',{enabled:!raised})
+get('exit').onclick=()=>get('leave').click()
+get('toggleChat').onclick=()=>{
+ const chat=get('chat');chat.hidden=!chat.hidden
+ get('toggleChat').classList.toggle('on',!chat.hidden)
+ if(!chat.hidden){seen=latest;get('toggleChat').textContent='Sohbet';get('log').scrollTop=get('log').scrollHeight;get('draft').focus()}
+}
+get('full').onclick=async()=>{
+ try{if(document.fullscreenElement)await document.exitFullscreen();else await get('stage').requestFullscreen()}
+ catch{get('error').textContent='Tarayıcınız tam ekranı desteklemiyor.'}
+}
+document.onfullscreenchange=()=>get('full').textContent=document.fullscreenElement?'Küçült':'Tam ekran'
+get('lock').onclick=()=>call('lock')
+get('leave').onclick=()=>{if(get('panel').hidden||confirm('Toplantı herkes için bitirilsin mi?'))call('leave')}
+let session,pc,peerId,tracks={},rules={},senders={},lastSeen=0
+const labels={audio:'Mikrofon',video:'Kamera',screen:'Ekran paylaşımı'}
+function refresh(){
+ for(const k in labels){
+  const b=get(k)
+  b.disabled=rules[k]===false
+  b.classList.toggle('on',!!tracks[k])
+  b.textContent=b.disabled?labels[k]+' kilitli':tracks[k]?({audio:'Mikrofonu kapat',video:'Kamerayı kapat',screen:'Paylaşımı durdur'})[k]:({audio:'Mikrofonu aç',video:'Kamerayı aç',screen:'Ekran paylaş'})[k]
+ }
+ const visual=tracks.screen||tracks.video
+ get('localOff').hidden=!!visual
+ if(get('local').srcObject?.getVideoTracks()[0]!==visual)get('local').srcObject=visual?new MediaStream([visual]):null
+ for(const [k,sender] of Object.entries(senders)){
+ const track=(k==='audio'?tracks.audio:visual)||null
+ if(sender.track!==track)sender.replaceTrack(track).catch(()=>get('status').textContent='Yayın değiştirilemedi.')
+ }
+}
+function off(k){tracks[k]?.stop();delete tracks[k];refresh()}
+for(const k in labels)get(k).onclick=async()=>{
+ if(tracks[k])return off(k)
+ const current=session
+ try{
+ const stream=await(k==='screen'?navigator.mediaDevices.getDisplayMedia({video:true,audio:false,selfBrowserSurface:'exclude'}):navigator.mediaDevices.getUserMedia({[k]:true}))
+ const t=stream.getTracks()[0]
+ if(!session||current!==session||rules[k]===false||tracks[k])return t.stop()
+ tracks[k]=t;t.onended=()=>{if(tracks[k]===t)off(k)}
+ refresh()
+ }catch{get('error').textContent='Cihaz veya paylaşım izni alınamadı.'}
+}
+get('hear').onclick=()=>{get('remote').muted=false;get('remote').play().catch(()=>get('error').textContent='Önce karşı tarafın bağlanmasını bekleyin.')}
+function disconnect(){
+ get('remoteOff').hidden=false;get('remoteOff').textContent='Bağlantı bekleniyor';get('remote').controls=false
+ senders={};pc?.close();pc=null;peerId=null;get('remote').srcObject=null
+}
+function stopMedia(){
+ session=null;disconnect()
+ for(const k in labels)off(k)
+ get('studio').hidden=true
+}
+window.addEventListener('pagehide',stopMedia)
+async function request(action,data){
+ const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,token,...data}),signal:AbortSignal.timeout(5000)})
+ if(!r.ok)throw Error('Bağlantı kesildi')
+ return r.json()
+}
+async function transmit(c,p){
+ await c.setLocalDescription()
+ if(c.iceGatheringState!=='complete')await new Promise(resolve=>{
+ c.onicegatheringstatechange=()=>{if(c.iceGatheringState==='complete')resolve()}
+ setTimeout(resolve,2500)
+ })
+ if(c===pc)await request('signal',{id:p.id,instance:p.instance,description:c.localDescription})
+}
+function bindTracks(c){
+ senders=Object.fromEntries(c.getTransceivers().map(t=>{t.direction='sendrecv';return [t.receiver.track.kind,t.sender]}))
+ refresh()
+}
+function startMedia(s){
+ if(!s.seat)return stopMedia()
+ if(session)return
+ get('studio').hidden=false
+ const instance=session=crypto.randomUUID()
+ lastSeen=Date.now()
+ async function poll(){
+ if(session!==instance)return
+ try{
+ const {peer:p,inbox,rules:next}=await request('presence',{instance,enabled:Object.fromEntries(Object.keys(tracks).map(k=>[k,true]))})
+ if(session!==instance)return
+ lastSeen=Date.now();rules=next
+ for(const k in tracks)if(rules[k]===false)off(k)
+ refresh()
+ if(peerId!==p?.instance||pc?.connectionState==='failed'){
+ disconnect()
+ if(p){
+ peerId=p.instance
+ const c=pc=new RTCPeerConnection()
+ const incoming=new MediaStream()
+ get('remote').srcObject=incoming
+ c.ontrack=e=>{incoming.addTrack(e.track);get('remote').play().catch(()=>{})}
+ if(s.admin){
+ c.addTransceiver('audio');c.addTransceiver('video');bindTracks(c)
+ await transmit(c,p)
+ }
+ }
+ }
+ if(session!==instance)return
+ const grid=get('studio').querySelector('.grid')
+ const remoteVideo=!!(p?.media?.video||p?.media?.screen)
+ get('remoteOff').hidden=remoteVideo
+ get('remoteOff').textContent=p?'Kamera kapalı':'Bağlantı bekleniyor'
+ get('remote').controls=remoteVideo
+ const sharing=!!tracks.screen||!!p?.media?.screen
+ grid.classList.toggle('sharing',sharing)
+ get('local').parentElement.classList.toggle('mini',!!p?.media?.screen)
+ get('remote').parentElement.classList.toggle('mini',!p?.media?.screen&&!!tracks.screen)
+ get('peer').textContent=p?p.name:'İkinci kişi bekleniyor'
+ if(p)for(const item of inbox){
+ if(item.from!==p.instance)continue
+ const c=pc
+ await c.setRemoteDescription(item.description)
+ if(c!==pc)return
+ if(!s.admin){bindTracks(c);await transmit(c,p)}
+ }
+ if(p)for(const t of get('remote').srcObject?.getTracks()||[]){
+ const k=t.kind==='audio'?'audio':p.media?.screen?'screen':'video'
+ t.enabled=p.rules[k]!==false&&!!p.media?.[k]
+ }
+ get('status').textContent=!p?'Katılımcı bağlandığında görüşme başlayacak.':pc?.connectionState==='connected'?'Bağlandı · Ses gelmiyorsa Sesi etkinleştir düğmesine basın.':'Bağlanıyor…'
+ }catch{
+ if(session!==instance)return
+ get('status').textContent='Bağlantı kontrol ediliyor…'
+ if(Date.now()-lastSeen>6000){stopMedia();last='';return}
+ }
+ if(session===instance)setTimeout(poll,500)
+ }
+ poll()
+}
+
+if(token){get('home').hidden=true;call('state')}
+setInterval(()=>{if(token)call('state')},1500)
+</script></html>

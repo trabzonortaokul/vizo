@@ -1,0 +1,1 @@
+{"name":"vizo","private":true,"scripts":{"dev":"node server.mjs"}}

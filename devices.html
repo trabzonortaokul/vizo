@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VİZO • Toplantı hazırlığı</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#132341;background:#f4f7fc;font:16px/1.55 'Segoe UI',sans-serif}header,main{width:min(1120px,91%);margin:auto}header,nav,footer{display:flex;align-items:center;justify-content:space-between;gap:10px}header{padding:24px 0;border-bottom:1px solid #dce3ef}strong{font-size:27px;letter-spacing:-1px}strong:before{content:"";display:inline-block;width:33px;height:26px;background:linear-gradient(120deg,#1664f8,#42caff);clip-path:polygon(0 0,32% 0,50% 52%,68% 0,100% 0,64% 100%,36% 100%);margin-right:8px}small,p,footer{color:#536580}main{display:grid;grid-template-columns:1.5fr 1fr;gap:5%;align-items:center;padding:10vh 0}article{background:radial-gradient(ellipse at top,#244178,#0b1831 75%);aspect-ratio:1.55;border-radius:24px;display:grid;place-items:center;position:relative;overflow:hidden;color:white;box-shadow:0 20px 45px #13234120}video{position:absolute;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}b{background:#3767bc;border:1px solid #6897ed;border-radius:50%;width:95px;line-height:93px;text-align:center;font-size:32px}nav{position:absolute;bottom:20px;flex-wrap:wrap;justify-content:center}button,input{font:inherit;border-radius:12px;padding:12px 16px;border:1px solid #cdd8e8;width:100%}button{cursor:pointer;background:#155ee9;color:white;border:0;font-weight:600}button:hover{filter:brightness(1.15)}nav button{width:auto;background:#293956;color:white;font-size:14px;border:1px solid #ffffff40}button[aria-pressed=true]{background:#107557}h1{font-size:clamp(30px,3vw,44px);letter-spacing:-1.6px;line-height:1.12;margin:12px 0}label,span{font-weight:600;font-size:14px}span{color:#155ee9}input{margin:6px 0 14px}footer{font-size:14px;margin-top:18px}#msg{font-size:14px;min-height:44px}meter{width:80px}@media(max-width:800px){main{display:block;padding:28px 0}section{margin-top:30px}nav button{padding:8px}b{width:64px;line-height:62px;font-size:23px}nav{bottom:10px}}
+</style>
+<header><strong>VİZO</strong><small><a href="/">Ana sayfaya dön</a></small></header>
+<main><div><article><b id="avatar">S</b><video muted autoplay playsinline></video>
+<nav><button id="cam" aria-pressed="false">Kamerayı aç</button><button id="mic" aria-pressed="false">Mikrofonu aç</button></nav></article>
+<footer>Ses seviyesi <meter max="1" value="0"></meter><small>Yalnızca bu cihazda</small></footer></div>
+<section><span>TOPLANTI ÖNCESİ</span><h1>Hazır mısınız?</h1>
+<p>Adınızı yazın ve cihazlarınızı deneyin. Görüntünüz ve sesiniz kimseyle paylaşılmaz.</p>
+<label for="who">Görünen adınız</label><input id="who" placeholder="Adınız ve soyadınız" maxlength="60">
+<button id="stop">Cihaz testini bitir</button>
+<p id="msg" role="status">Kamera ve mikrofon kapalı.</p>
+<footer>Toplantı sınırı · Yönetici dahil 100 kişi</footer></section></main>
+<script>
+const $=s=>document.querySelector(s), video=$('video'), msg=$('#msg'), meter=$('meter')
+$('#who').oninput=e=>$('#avatar').textContent=e.target.value.trim().split(/\s+/).slice(0,2).map(w=>w.charAt(0)).join('').toLocaleUpperCase('tr')||'S'
+const streams={}, labels={video:'Kamerayı',audio:'Mikrofonu'}
+let ctx, frame, epoch=0
+function closeDevice(k){
+ streams[k]?.getTracks().forEach(t=>t.stop());delete streams[k]
+ if(k==='video')video.srcObject=null
+ else{cancelAnimationFrame(frame);ctx?.close();ctx=null;meter.value=0}
+ const btn=$(k==='video'?'#cam':'#mic')
+ btn.textContent=labels[k]+' aç';btn.setAttribute('aria-pressed','false')
+ msg.textContent=Object.keys(streams).length?'Cihaz testi sürüyor.':'Kamera ve mikrofon kapalı.'
+}
+for(const k of Object.keys(labels)){
+ const btn=$(k==='video'?'#cam':'#mic')
+ btn.onclick=async()=>{
+ if(streams[k])return closeDevice(k)
+ const id=epoch;btn.disabled=true
+ try{
+ const stream=await navigator.mediaDevices.getUserMedia({[k]:true})
+ if(id!==epoch)return stream.getTracks().forEach(t=>t.stop())
+ streams[k]=stream;stream.getTracks()[0].onended=()=>closeDevice(k)
+ if(k==='video')video.srcObject=stream
+ else{
+ ctx=new AudioContext();const a=ctx.createAnalyser();ctx.createMediaStreamSource(stream).connect(a)
+ const data=new Uint8Array(a.fftSize)
+ function measure(){a.getByteTimeDomainData(data);meter.value=Math.max(...data.map(x=>Math.abs(x-128)))/128;frame=requestAnimationFrame(measure)}
+ measure()
+ }
+ btn.textContent=labels[k]+' kapat';btn.setAttribute('aria-pressed','true');msg.textContent='Cihaz testi sürüyor.'
+ }catch{closeDevice(k);msg.textContent='Cihaz açılamadı. Tarayıcı iznini ve cihaz bağlantısını kontrol edin.'}
+ finally{btn.disabled=false}
+ }
+}
+function finish(){epoch++;closeDevice('video');closeDevice('audio')}
+$('#stop').onclick=finish;window.onpagehide=finish
+</script></html>

@@ -1,0 +1,63 @@
+import {createApp} from './app.mjs'
+import test from 'node:test'
+import assert from 'node:assert/strict'
+test('Yerel oda, yetki ve kapasite',async t=>{
+ const server=createApp().listen(0,'127.0.0.1')
+ t.after(()=>server.close())
+ await new Promise(r=>server.once('listening',r))
+ const origin='http://127.0.0.1:'+server.address().port
+ for(const path of ['/','/test'])assert.equal((await fetch(origin+path)).status,200)
+ async function post(action,data={},status=200){
+ const r=await fetch(origin+'/api',{method:'POST',headers:{origin,'Content-Type':'application/json'},body:JSON.stringify({action,...data})})
+ if(status)assert.equal(r.status,status)
+ return {...await r.json(),status:r.status}
+ }
+ const host=await post('create',{name:'A',title:'Test'})
+ const {code,pin}=await post('state',host)
+ const invite={code,pin,name:'B'}
+ await post('join',{...invite,pin:'000000'},400)
+ const guest=await post('join',invite)
+ assert.equal((await post('state',guest)).active,false)
+ await post('presence',{...guest,instance:'b'},403)
+ await post('policy',{...guest,id:'all',device:'video',enabled:false},403)
+ await post('chat',{...guest,message:'test'},403)
+ await post('hand',{...guest,enabled:true},403)
+ await post('chat',{...host,message:'Merhaba'})
+ assert.equal((await post('state',guest)).messages,undefined)
+ await post('lock',guest,403)
+ await post('lock',host)
+ await post('join',invite,400)
+ const {people:[{id}]}=await post('lock',host)
+ await post('allow',{...host,id})
+ assert.equal((await post('state',guest)).active,true)
+ assert.equal((await post('state',guest)).messages[0].text,'Merhaba')
+ await post('chat',{...guest,message:'Yanıt'})
+ assert.equal((await post('state',host)).messages[1].name,'B')
+ await post('hand',{...guest,enabled:true})
+ assert.deepEqual((await post('state',host)).hands,['B'])
+ await post('hand',{...host,id})
+ assert.equal((await post('state',guest)).hand,false)
+ const a={...host,instance:'a'},b={...guest,instance:'b'}
+ await post('presence',a)
+ const peer=(await post('presence',b)).peer
+ assert.equal(peer.instance,'a')
+ await post('signal',{...host,id,instance:'b',description:{type:'offer',sdp:'test'}})
+ assert.equal((await post('presence',b)).inbox[0].description.sdp,'test')
+ await post('signal',{...guest,id:peer.id,instance:'a',description:{type:'answer',sdp:'reply'}})
+ assert.equal((await post('presence',a)).inbox[0].description.sdp,'reply')
+ for(const device of ['video','audio','screen']){
+ await post('policy',{...host,id:'all',device,enabled:false})
+ assert.equal((await post('presence',b)).rules[device],false)
+ await post('policy',{...host,id,device,enabled:true})
+ assert.equal((await post('presence',b)).rules[device],true)
+ }
+ const results=await Promise.all(Array.from({length:100},()=>post('join',invite,0)))
+ assert.equal(results.filter(x=>x.status===200).length,98)
+ assert.equal(results.filter(x=>x.status===409).length,2)
+ await post('join',invite,409)
+ await post('remove',{...host,id})
+ await post('state',guest,401)
+ await post('join',invite)
+ await post('leave',host)
+ await post('state',host,401)
+})
