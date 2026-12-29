@@ -9,6 +9,7 @@ async function api(action,data={}){
 async function desk(action='desk',data={}){
  try{
  const s=await api(action,data)
+ if(privateMode&&!s.owner&&currentMember?.root){location.reload();return}
  owner=!!s.owner
  get('login').hidden=owner;get('queue').hidden=!owner
  get('ask').textContent=owner?'Toplantıyı başlat':'Onay kodu iste'
@@ -37,7 +38,6 @@ get('login').onsubmit=async e=>{
  catch(err){get('deskError').textContent=err.message}
 }
 get('logout').onclick=async()=>{await api('logout');await desk()}
-desk()
 setInterval(()=>{if(owner||get('desk').open)desk()},4000)
 function clearAsk(){
  ref='';get('verify').reset();get('verify').hidden=true;get('create').hidden=false
@@ -67,7 +67,7 @@ get('people').onclick=()=>{
  get('chat').hidden=true;get('toggleChat').classList.remove('on');panel.hidden=!panel.hidden
 }
 function showStudio(s){
- isHost=s.admin
+ lastRoom=s;isHost=s.admin
  document.body.classList.toggle('meeting',s.active)
  get('topic').textContent=s.title
  get('view').hidden=!s.cloud
@@ -76,15 +76,17 @@ function showStudio(s){
  get('people').textContent='Katılımcılar · '+s.count+(pending?' (+'+pending+')':'')
  get('people').classList.toggle('alert',!!pending)
  panel.classList.toggle('guest',!s.admin)
- lobbyControl.hidden=!s.admin
+ lobbyControl.hidden=!s.admin||s.private
  lobbyControl.textContent=s.waiting?'Bekleme odasını kapat':'Bekleme odasını aç'
- if(s.admin){
+ if(s.admin&&s.private){
+  if(!get('details').open){get('copy').hidden=true;inviteText='';get('codes').textContent='Her davet tek kullanımlıktır.'}
+ }else if(s.admin){
  inviteText=s.title+'\n'+location.origin+'/#room='+s.code+'\nKod '+s.code+' · Şifre '+s.pin
  get('codes').textContent=inviteText
  }else get('members').textContent=(s.roster||[]).join('\n')
 }
-get('invite').onclick=()=>{get('copy').textContent='Daveti kopyala';get('details').showModal()}
-get('copy').onclick=async()=>{try{await navigator.clipboard.writeText(inviteText);get('copy').textContent='Kopyalandı'}catch{get('copy').textContent='Metni seçip kopyalayın'}}
+get('invite').onclick=()=>{get('copy').textContent='Daveti kopyala';if(privateMode){get('copy').hidden=true;get('recipientId').value='';inviteText=''}get('details').showModal()}
+get('copy').onclick=async()=>{try{await navigator.clipboard.writeText(inviteText);get('copy').textContent='Kopyalandı'}catch{get('codes').textContent=inviteText;get('copy').textContent='Metni seçip kopyalayın'}}
 function leaveStudio(){
  document.body.classList.remove('meeting')
  document.querySelectorAll('dialog[open]').forEach(d=>d.close())

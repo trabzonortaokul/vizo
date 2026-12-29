@@ -72,3 +72,10 @@ body.meeting{width:100%;overflow:hidden;background:#0b1220}
 #bar button:disabled{opacity:.4}
 #room #stage .placeholder{pointer-events:none}
 .meeting #stage #tools button{white-space:normal}
+#signin{max-width:470px;margin:5vh auto}
+#signout{width:auto;padding:9px 15px}
+#history{white-space:pre-line;font-size:13px}
+#accounts section{overflow-wrap:anywhere}
+#accounts button{margin-top:6px}
+#directory summary{cursor:pointer;padding:12px;background:#edf3ff;border-radius:10px;margin:7px 0}
+#pendingCount{color:#96360a}

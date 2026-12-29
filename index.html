@@ -68,15 +68,22 @@ figure figcaption{z-index:1}
 #gallery .presentation{grid-column:1/-1;aspect-ratio:16/9}
 #gallery figcaption{max-width:92%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </style><link rel="stylesheet" href="/meeting.css">
-<header><strong>VİZO</strong><button class="deskLink" type="button">Yönetici paneli</button><a href="/test" target="_blank" rel="noopener">Kamera ve mikrofon testi ↗</a></header>
-<div id="home">
+<header><strong>VİZO</strong><b id="sessionName"></b><span id="pendingCount"></span><button id="signout" hidden>Çıkış</button><button class="deskLink" type="button">Yönetici paneli</button><a href="/test" target="_blank" rel="noopener">Kamera ve mikrofon testi ↗</a></header>
+<form id="signin" hidden method="post">
+<h2>VİZO · Üye girişi</h2><label>Kullanıcı adı<input name="username" autocomplete="username" required pattern="[a-z0-9_][a-z0-9._\-]{2,31}" placeholder="Örn. mehmet01"></label>
+<label>Parola<input type="password" name="password" required minlength="12" maxlength="128" autocomplete="current-password" placeholder="En az 12 karakter"></label>
+<label id="bootstrap" hidden>İlk kurulum · Render yönetici anahtarı<input name="adminKey" type="password" autocomplete="off"></label>
+<label class="check"><input id="enroll" type="checkbox"> Yeni üyelik başvurusu</label>
+<label id="regName" hidden>Ad soyad<input name="name" minlength="2" maxlength="60"></label>
+<button>Devam et</button><p id="accessMsg" role="status">Kendi cihazınızdan giriş yapın. İlk kullanımda yönetici onayı gerekir.</p></form>
+<div id="home" hidden>
 <article><small>VİZO TOPLANTILARI</small><h1>Mesafeleri kaldır.</h1><p>Bir toplantı oluşturun veya davet kodunuzla katılın.</p></article>
 <div class="grid">
 <form id="create"><h2>Yeni toplantı</h2><label>Adınız<input name="name" required maxlength="60" placeholder="Adınız ve soyadınız"></label>
 <label>Toplantı başlığı<input name="title" required maxlength="60" placeholder="Örn. Haftalık değerlendirme"></label><label class="check"><input id="lobby" type="checkbox" checked> Bekleme odası</label>
 <button id="ask">Onay kodu iste</button></form>
 <form id="verify" hidden><h2>Toplantı açma onayı</h2><p id="reference"></p><label>Yöneticiden aldığınız kod<input required name="otp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code"></label><button>Toplantıyı başlat</button><button type="button" id="cancelAsk" class="dark">Geri dön</button></form>
-<form id="join"><h2>Toplantıya katıl</h2><label>Katılımcı adı<input name="name" required maxlength="60" placeholder="Adınız ve soyadınız"></label>
+<form id="join"><p id="joinNote"></p><h2>Toplantıya katıl</h2><label>Katılımcı adı<input name="name" required maxlength="60" placeholder="Adınız ve soyadınız"></label>
 <div class="pair"><label>Toplantı kodu<input name="code" inputmode="numeric" required pattern="[0-9]{6}" placeholder="6 rakam"></label>
 <label>Şifre<input name="pin" type="password" inputmode="numeric" required pattern="[0-9]{6}" placeholder="6 rakam"></label></div><button class="dark">Toplantıya katıl</button></form>
 </div></div>
@@ -99,9 +106,9 @@ figure figcaption{z-index:1}
 <div class="line" style="margin:22px 0"><button id="lock" class="dark"></button><button id="leave" class="danger"></button></div></div>
 <p id="error" role="alert"></p><footer>Tüm odalarda yöneticiler ve bekleyenler dahil en fazla 100 kişi.</footer>
 <dialog id="desk"><button class="close">Kapat</button><h2>Yönetici paneli</h2><form id="login"><label>Yönetici anahtarı<input name="adminKey" type="password" autocomplete="current-password"></label><button>Giriş yap</button></form>
-<div id="queue" hidden><p>Yalnızca tanıdığınız kişiye, istek numarasını doğruladıktan sonra kodu iletin.</p><div id="requests"></div><button class="dark" id="logout">Oturumu kapat</button></div><p id="deskError"></p></dialog>
+<div id="directory" hidden><details><summary>Üyeler ve cihaz onayları</summary><div id="accounts"></div></details><details><summary>Son giriş ve çıkışlar</summary><p id="history"></p></details></div><div id="queue" hidden><p>Yalnızca tanıdığınız kişiye, istek numarasını doğruladıktan sonra kodu iletin.</p><div id="requests"></div><button class="dark" id="logout">Oturumu kapat</button></div><p id="deskError"></p></dialog>
 <dialog id="options"><button class="close">Kapat</button><h2>Cihaz ayarları</h2><label>Mikrofon<select id="audioinput"></select></label><label>Kamera<select id="videoinput"></select></label><label>Hoparlör<select id="audiooutput"></select></label><label class="check"><input type="checkbox" id="mirror" checked> Kendimi aynala</label><p id="deviceMsg"></p></dialog>
-<dialog id="details"><button class="close">Kapat</button><h2>Toplantı bilgileri</h2><p id="codes"></p><button id="copy">Daveti kopyala</button></dialog>
+<dialog id="details"><button class="close">Kapat</button><h2>Toplantı bilgileri</h2><div id="recipient" hidden><label>Onaylı kullanıcı adı<input id="recipientId" autocomplete="off"></label><button id="issue">Kişisel davet oluştur</button></div><p id="codes"></p><button id="copy">Daveti kopyala</button></dialog>
 <script>
 const get=id=>document.getElementById(id)
 let token=sessionStorage.vizo,busy=false,last=''
@@ -122,7 +129,7 @@ function discussion(s){
  for(const msg of s.messages){
  const b=document.createElement('b'),p=document.createElement('p')
  b.textContent=msg.name+' · '+new Date(msg.at).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'})
- p.textContent=msg.text;log.append(b,p)
+ showMessage(p,msg);log.append(b,p)
  }
  rendered=latest;log.scrollTop=log.scrollHeight
  }
@@ -134,7 +141,7 @@ function reset(){
  leaveStudio()
  if(document.fullscreenElement)document.exitFullscreen()
  seen=rendered=latest=0;get('log').replaceChildren();get('draft').value='';get('chat').hidden=true;get('toggleChat').classList.remove('on')
-stopMedia();delete sessionStorage.vizo;token=null;last='';get('room').hidden=true;get('home').hidden=false}
+stopMedia();delete sessionStorage.vizo;delete sessionStorage.roomKey;roomKey='';enforceIdentity();token=null;last='';get('room').hidden=true;get('home').hidden=false}
 function draw(s){
  const json=JSON.stringify(s)
  if(last===json)return
@@ -182,14 +189,24 @@ async function call(action,data={}){
  }
  busy=true
  try{
+ let secret
+ if(privateMode){
+  if(action==='create')secret=b64(crypto.getRandomValues(new Uint8Array(32)))
+  if(action==='join'){
+   if(!pendingLink||un64(pendingLink.secret).length!==32)throw Error('Geçerli kişisel davet gereklidir.')
+   secret=pendingLink.secret
+   data={name:currentMember.name,code:pendingLink.room,pin:pendingLink.pin,invite:pendingLink.invite}
+  }
+  if(action==='chat')data={message:await encryptChat(data.message)}
+ }
  const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,token,...data})})
  const s=await r.json()
- if(r.status===401)reset()
+ if(r.status===401){reset();if(privateMode)boot()}
  if(!r.ok)throw Error(s.error||'İşlem yapılamadı.')
  get('error').textContent=''
  if(action!=='state')get('notice').textContent=''
  if(action==='leave')return reset()
- if(s.token){clearAsk();get('create').reset();token=sessionStorage.vizo=s.token;get('join').reset();busy=false;return await call('state')}
+ if(s.token){if(secret){roomKey=sessionStorage.roomKey=secret;pendingLink=null}clearAsk();get('create').reset();token=sessionStorage.vizo=s.token;get('join').reset();enforceIdentity();busy=false;return await call('state')}
  draw(s)
  if(action==="chat")get("draft").value=""
  }catch(e){get('error').textContent=e.message;get('notice').textContent=e.message}finally{busy=false}
@@ -336,7 +353,7 @@ async function toggleCloud(key,value){
 function stopCloud(){
  const c=cloud
  cloud=null
- c?.room?.disconnect()
+ c?.room?.disconnect();c?.worker?.terminate()
  get('gallery').replaceChildren()
  get('gallery').hidden=true
  get('studio').querySelector('.grid').hidden=false
@@ -354,7 +371,20 @@ async function startCloud(s){
  if(cloud!==c)return
  const {url,jwt}=await request('ticket',{})
  if(cloud!==c)return
- const room=c.room=new sdk.Room({adaptiveStream:true,dynacast:true})
+ const opts={adaptiveStream:true,dynacast:true}
+ let provider
+ if(s.private){
+  if(!roomKey||!sdk.isE2EESupported())throw Error('Şifreleme desteği veya anahtar yok')
+  provider=new sdk.ExternalE2EEKeyProvider()
+  c.worker=new Worker('/worker.mjs',{type:'module'})
+  opts.encryption={keyProvider:provider,worker:c.worker}
+ }
+ const room=c.room=new sdk.Room(opts)
+ if(provider){
+  await provider.setKey(roomKey)
+  await room.setE2EEEnabled(true)
+  if(cloud!==c){room.disconnect();return}
+ }
  const E=sdk.RoomEvent,S=sdk.Track.Source
  const items=new Map()
  function render(){
@@ -413,11 +443,17 @@ async function startCloud(s){
  room.on(E.Reconnecting,()=>status('Yeniden bağlanıyor…'))
  room.on(E.Reconnected,()=>{render();status('LiveKit bağlantısı yenilendi.')})
  room.on(E.Disconnected,()=>{if(c===cloud){c.connected=false;controls();status('Bağlantı kesildi. Sayfayı yenileyin.')}})
+ if(s.private)room.on(E.EncryptionError,()=>{
+  if(c!==cloud)return
+  c.failed=true;c.connected=false;c.room.disconnect();controls()
+  status('Şifreleme doğrulanamadı. Görüşme durduruldu.')
+ })
  await room.connect(url,jwt)
+ if(c.failed){room.disconnect();return}
  if(cloud!==c){room.disconnect();return}
  c.connected=true;render();controls()
- status('LiveKit bağlı · Ses gelmiyorsa Sesi etkinleştir düğmesine basın.')
- }catch{if(cloud===c){get('status').textContent='LiveKit bağlantısı kurulamadı. Render ayarlarını kontrol edip sayfayı yenileyin.'}}
+ status(s.private?'Uçtan uca şifreli · Yalnızca onaylı üyeler':'LiveKit bağlı')
+ }catch{if(cloud===c){c.connected=false;c.room?.disconnect();c.worker?.terminate();controls();get('status').textContent='Güvenli bağlantı kurulamadı. Güncel tarayıcı ve geçerli davet kullanın.'}}
 }
 
 function startMedia(s){
@@ -489,7 +525,7 @@ function startMedia(s){
  poll()
 }
 
-</script><script src="/meeting.js"></script><script>
-if(token){get('home').hidden=true;call('state')}
+</script><script src="/meeting.js"></script><script src="/privacy.js"></script><script>
+
 setInterval(()=>{if(token)call('state')},1500)
 </script></html>

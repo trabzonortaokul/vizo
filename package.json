@@ -5,7 +5,8 @@
     "dev": "node server.mjs"
   },
   "dependencies": {
-    "livekit-client": "^2.15.0",
-    "livekit-server-sdk": "^2.13.0"
+    "livekit-client": "^2.26.3",
+    "livekit-server-sdk": "^2.13.0",
+    "pg": "^8.13.0"
   }
 }
